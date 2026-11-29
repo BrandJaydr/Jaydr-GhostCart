@@ -1,11 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
-vi.mock('@/lib/db/index.js', () => ({
-  db: {
+vi.mock('@/lib/db/index.js', () => {
+  const db = {
     query: vi.fn(async () => ({ rowCount: 0, rows: [] })),
-  },
-  DEV_TENANT_ID: '00000000-0000-0000-0000-000000000001',
+  };
+  return {
+    db,
+    withTenant: vi.fn(async (_tenantId: string, work: (client: typeof db) => Promise<unknown>) =>
+      work(db),
+    ),
+    DEV_TENANT_ID: '00000000-0000-0000-0000-000000000001',
+  };
+});
+
+vi.mock('@/lib/auth/tenant', () => ({
+  getAuthenticatedTenantId: vi.fn(async () => '00000000-0000-0000-0000-000000000001'),
 }));
 
 const mockListingQueueAdd = vi.fn();

@@ -20,12 +20,14 @@ import { createHash } from 'node:crypto';
  */
 export async function checkDuplicateSourceUrl(
   tenantId: string,
-  sourceUrl: string,
+  sourceUrl: string | null | undefined,
   client: Pick<PoolClient, 'query'> = db,
 ): Promise<boolean> {
+  // IS NOT DISTINCT FROM treats two NULLs as equal; plain `=` would never match
+  // a NULL source_url and would allow duplicate imports for the same tenant.
   const result = await client.query(
-    'SELECT 1 FROM products WHERE tenant_id = $1 AND source_url = $2 LIMIT 1',
-    [tenantId, sourceUrl],
+    'SELECT 1 FROM products WHERE tenant_id = $1 AND source_url IS NOT DISTINCT FROM $2 LIMIT 1',
+    [tenantId, sourceUrl ?? null],
   );
   return (result.rowCount ?? 0) > 0;
 }

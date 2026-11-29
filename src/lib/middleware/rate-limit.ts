@@ -62,8 +62,11 @@ export async function rateLimitMiddleware(
     return { allowed: true };
   } catch (err) {
     console.error('[rate-limit-middleware] error:', err);
-    // Fail open on errors
-    return { allowed: true };
+    // Fail closed: if the limiter cannot be evaluated, deny the request rather
+    // than granting unlimited access to every API route that uses this guard.
+    const response = apiError('Rate limit temporarily unavailable', null, 429);
+    response.headers.set('Retry-After', '60');
+    return { allowed: false, response };
   }
 }
 

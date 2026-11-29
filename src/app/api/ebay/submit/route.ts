@@ -1,7 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api/response';
 import { z } from 'zod';
-import { db, DEV_TENANT_ID } from '@/lib/db/index';
+import { withTenant } from '@/lib/db/index';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 
 /**
  * Schema for eBay listing submission
@@ -36,15 +37,18 @@ export async function POST(req: NextRequest) {
 
   const { listingId, category, condition, listingType, duration, idempotencyKey } = parseResult.data;
 
-  // @agent:forge Replace this with the tenantId resolved from the
-  // authenticated session once next-auth is configured.
-  const tenantId = DEV_TENANT_ID;
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) {
+    return apiError('Unauthorized', null, 401);
+  }
 
   try {
-    // Verify listing draft exists in database
-    const listingResult = await db.query(
-      `SELECT id FROM listings WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
-      [listingId, tenantId],
+    // Verify listing draft exists in the authenticated tenant's database scope
+    const listingResult = await withTenant(tenantId, (client) =>
+      client.query(`SELECT id FROM listings WHERE id = $1 AND tenant_id = $2 LIMIT 1`, [
+        listingId,
+        tenantId,
+      ]),
     );
 
     if ((listingResult.rowCount ?? 0) === 0) {
