@@ -4,6 +4,7 @@ import { apiSuccess, apiError } from '@/lib/api/response';
 import { z } from 'zod';
 import { type eBayConfig, eBayClient } from '@/lib/adapters/ebay/ebay-client';
 import { withTenant, DEV_TENANT_ID } from '@/lib/db/index';
+import { assertEncryptionConfigured, encrypt } from '@/lib/crypto/encryption';
 
 /**
  * Schema for eBay authorization request
@@ -161,7 +162,8 @@ export async function POST(req: NextRequest) {
  * GET /api/ebay/authorize
  * Handle OAuth callback from eBay
  *
- * Exchanges authorization code for access token.
+ * Verifies the stored state, exchanges the code for tokens, then persists the
+ * encrypted tokens to marketplace_connections (#127/#130).
  */
 export async function GET(req: NextRequest) {
   const searchParams = req.nextUrl.searchParams;
@@ -222,17 +224,67 @@ export async function GET(req: NextRequest) {
       return apiError('Invalid or expired state parameter', null, 401);
     }
 
+    // eBay returns the refresh token only once. Fail before the exchange if
+    // the master key is missing, so a configuration error cannot discard it.
+    assertEncryptionConfigured();
+
     // The exchange runs outside any transaction. Holding a pooled client
     // (max 10, connectionTimeoutMillis 5000) across this outbound HTTP call
     // would let a slow eBay token endpoint starve the whole pool.
     const oauthClient = new eBayClient(config);
     const tokenResponse = await oauthClient.exchangeCodeForToken(code);
 
-    // Token persistence is deliberately NOT done here. Writers must not
-    // store tokens in audit_events (INSERT-only, no UPDATE/DELETE per
-    // migration 0003) and must not store them in plaintext; the GC-102
-    // decision requires application-layer encryption before any token is
-    // written. Persistence is tracked as GC-121-B1-FU1 (issue #127).
+    // GC-102: dynamic tenant tokens never hit the database in plaintext.
+    // Encrypt with the operator-supplied master key; each token gets a fresh
+    // IV (see src/lib/crypto/encryption.ts).
+    const encryptedAccessToken = encrypt(tokenResponse.accessToken);
+    const encryptedRefreshToken = encrypt(tokenResponse.refreshToken);
+
+    // Persist the exchange so the connection survives a restart, and record
+    // the success event in the same tenant-scoped transaction. The only
+    // unique constraint is mkt_conn_tenant_marketplace_key = UNIQUE
+    // (tenant_id, marketplace) from migration 0002 — the old target
+    // (tenant_id, marketplace, environment) matched only the plain index
+    // added by migration 0006, so every upsert failed after a successful
+    // exchange (#127). withTenant sets the GUC required by migration 0003's
+    // RLS WITH CHECK; no bare db.query is used for either write (#130).
+    await withTenant(tenantId, async (client: PoolClient) => {
+      await client.query(
+        `INSERT INTO marketplace_connections
+           (tenant_id, marketplace, app_id, cert_id, dev_id, ru_name,
+            access_token, refresh_token, token_expires_at, environment, connected_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
+         ON CONFLICT (tenant_id, marketplace) DO UPDATE
+           SET app_id = EXCLUDED.app_id,
+               cert_id = EXCLUDED.cert_id,
+               dev_id = EXCLUDED.dev_id,
+               ru_name = EXCLUDED.ru_name,
+               access_token = EXCLUDED.access_token,
+               refresh_token = EXCLUDED.refresh_token,
+               token_expires_at = EXCLUDED.token_expires_at,
+               environment = EXCLUDED.environment,
+               connected_at = now()`,
+        [
+          tenantId,
+          'ebay',
+          config.appId,
+          config.certId,
+          config.devId,
+          config.ruName,
+          encryptedAccessToken,
+          encryptedRefreshToken,
+          tokenResponse.expiresAt,
+          config.environment,
+        ],
+      );
+
+      await client.query(
+        `INSERT INTO audit_events
+           (tenant_id, user_id, action, entity_type, entity_id, metadata, created_at)
+         VALUES ($1, NULL, 'ebay.authorized', 'marketplace_connections', NULL, $2, now())`,
+        [tenantId, JSON.stringify({ environment: config.environment })],
+      );
+    });
 
     return apiSuccess({
       message: 'Token exchange successful',
