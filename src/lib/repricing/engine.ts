@@ -8,6 +8,7 @@
  */
 
 import { db } from '@/lib/db/index';
+import type { PoolClient } from 'pg';
 
 export interface RepricingRule {
   id: string;
@@ -47,9 +48,12 @@ export interface GenerateSuggestionInput {
 /**
  * Check if repricing is paused (global or tenant-specific)
  */
-export async function isRepricingPaused(tenantId?: string): Promise<boolean> {
+export async function isRepricingPaused(
+  tenantId?: string,
+  client: Pick<PoolClient, 'query'> = db,
+): Promise<boolean> {
   try {
-    const result = await db.query(
+    const result = await client.query(
       'SELECT repricing.is_paused($1) as paused',
       [tenantId || null],
     );
@@ -119,9 +123,10 @@ export async function getRepricingRules(tenantId: string): Promise<RepricingRule
  */
 export async function generateSuggestion(
   input: GenerateSuggestionInput,
+  client: Pick<PoolClient, 'query'> = db,
 ): Promise<string | null> {
   try {
-    const result = await db.query(
+    const result = await client.query(
       `SELECT repricing.generate_suggestion($1, $2, $3, $4, $5) as suggestion_id`,
       [
         input.tenantId,
@@ -142,9 +147,12 @@ export async function generateSuggestion(
 /**
  * Get pending repricing suggestions for a tenant
  */
-export async function getPendingSuggestions(tenantId: string): Promise<RepricingSuggestion[]> {
+export async function getPendingSuggestions(
+  tenantId: string,
+  client: Pick<PoolClient, 'query'> = db,
+): Promise<RepricingSuggestion[]> {
   try {
-    const result = await db.query(
+    const result = await client.query(
       `SELECT id, tenant_id, listing_id, current_price_cents, suggested_price_cents,
               reason, competitor_price_cents, current_margin_percent, suggested_margin_percent,
               status, generated_at, expires_at

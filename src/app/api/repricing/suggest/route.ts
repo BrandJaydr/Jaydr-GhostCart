@@ -6,7 +6,8 @@ import {
   getPendingSuggestions,
   isRepricingPaused,
 } from '@/lib/repricing/engine';
-import { DEV_TENANT_ID } from '@/lib/db/index';
+import { withTenant } from '@/lib/db/index';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 
 /**
  * Schema for generating repricing suggestion
@@ -36,27 +37,27 @@ export async function POST(req: NextRequest) {
   }
 
   const input = parseResult.data;
-
-  // @agent:forge Replace with session tenantId
-  const tenantId = DEV_TENANT_ID;
-
-  // Check if repricing is paused
-  const paused = await isRepricingPaused(tenantId);
-  if (paused) {
-    return apiError('Repricing is currently paused', null, 409);
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) {
+    return apiError('Unauthorized', null, 401);
   }
 
   try {
-    const suggestionId = await generateSuggestion({
-      tenantId,
-      ...input,
+    return await withTenant(tenantId, async (client) => {
+      // Check if repricing is paused
+      const paused = await isRepricingPaused(tenantId, client);
+      if (paused) {
+        return apiError('Repricing is currently paused', null, 409);
+      }
+
+      const suggestionId = await generateSuggestion({ tenantId, ...input }, client);
+
+      if (!suggestionId) {
+        return apiError('Failed to generate suggestion (no applicable rules)', null, 400);
+      }
+
+      return apiSuccess({ suggestionId });
     });
-
-    if (!suggestionId) {
-      return apiError('Failed to generate suggestion (no applicable rules)', null, 400);
-    }
-
-    return apiSuccess({ suggestionId });
   } catch (err) {
     console.error('[api/repricing/suggest] error:', err);
     return apiError('Failed to generate suggestion', null, 500);
@@ -68,11 +69,15 @@ export async function POST(req: NextRequest) {
  * Get pending repricing suggestions
  */
 export async function GET(_req: NextRequest) {
-  // @agent:forge Replace with session tenantId
-  const tenantId = DEV_TENANT_ID;
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) {
+    return apiError('Unauthorized', null, 401);
+  }
 
   try {
-    const suggestions = await getPendingSuggestions(tenantId);
+    const suggestions = await withTenant(tenantId, (client) =>
+      getPendingSuggestions(tenantId, client),
+    );
 
     return apiSuccess(suggestions);
   } catch (err) {
