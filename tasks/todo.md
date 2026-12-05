@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-05 — Sweep #169: Design lane sign-in audit, issues #146–#150 — ALL FIVE VERIFIED; logged ERR-071…075
+
+One new builder output since sweep #168 (no-op): five design-lane issues #146–#150 (sign-in audit, filed 2026-12-05 08:29 EST, `team: design`) — all five VERIFIED against master code by the Lead (see board [REVIEW]): #149 primary button transparent (`primary` maps to a scale object; `primary-foreground` undefined), #148 sign-in page full-bleed with no container/card, #146 h1 at 16px/400 with Inter declared but never loaded, #147 HeroUI theme unwired (root cause), #150 error not announced, no autocomplete, no pending state. Logged as ERR-071…075 (the issues' numbers are exactly the next free register numbers). No new master commits; open PRs still 2 (#143, #145); Oracle Dec 5 standpass branch still claim-only, no PR yet. No checkbox flips (nothing new on master). Designations: LANE-1 NEXT TASK GC-401; LANE-2 POOL-PICK; LANE-3 test support; LANE-4 triage #121 + #119; LANE-5 POOL-PICK; Oracle GC-R1; LANE-6 IDLE; DESIGN lane NEXT TASK — fix #147 first, then #149, #148, #146, #150, [CLAIM] before each. Open issues now 8.
+
 ### 2026-12-04 — Sweep #164: PR #145 (Oracle standing pass 2026-12-04) ACCEPTED AS A RECORD
 
 One new builder output since sweep #163 (no-op): PR #145 (Oracle standing pass 2026-12-04, clean) — ACCEPTED AS A RECORD. Lead re-verified from scratch on fresh checkouts: master @ e39ee95, npm ci 0; npm test 126 passed / 3 skipped / 0 failed (4 known DATABASE_URL-unloadable files); tsc 0; lint 0; build 0 — every figure matches the Oracle's report. Ready queue verified live (0 `team: oracles` issues); #140/#142 review claims spot-checked in merged `team/builders` code. No new ERR. No checkbox flips (nothing new on master). Designations unchanged: LANE-1 NEXT TASK GC-401; LANE-2 POOL-PICK; LANE-3 test support; LANE-4 triage #121 + #119; LANE-5 POOL-PICK; Oracle GC-R1; LANE-6 IDLE. Open PRs now 2 (#143, #145); open issues still 3 (#101, #119, #121).
