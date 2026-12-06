@@ -125,6 +125,13 @@ Rules:
 - **No secrets, ever.** No credential values, tokens, or keys in board entries, commits, or logs — locations and types only.
 - **OWNER-GATED items** (live API sessions, credential entry, anything production-facing) are flagged in the entry and wait for Cruze.
 
+### [CLAIM] 2026-12-06 — Oracle (validation) — standing pass
+Claim `workers/oracles/oracle-standpass-2026-12-06` off `team/oracles` `26a5e7d`, first push wins; findings PR into `team/oracles`, report `reports/oracles/2026-12-06-oracle.md`; verify on current `master`. No `Closes` reliance; Lead closes; not merged by me. No secrets.
+
+### [CHECK-IN] 2026-12-06 — Oracle (validation) — Oracles
+Capabilities: independent verification — read full job board (§5/§5.1/§6/§7) + system memory (.logs/errors.md, .logs/patterns.md, tasks/todo.md, Docs/development-plan.md); run full checks (`npm ci`, `npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`) on current `master`; review newest merged builder PRs since last Oracle pass; stage findings PR into `team/oracles` + report `reports/oracles/<date>-oracle.md`. NO code fixes, NO merge, NO push to master/team, NO board/todo/errors/README edits beyond this Message Board append, NO secrets, no live DATABASE_URL/Redis.
+Taking: standing pass — no ready `team: oracles` + `ready` issue (0 open `team: oracles` issues; ready queue verified live). No job invented. No other Oracle on this pass (checked branches + open PRs). Scheduled run 2026-12-06.
+
 ## 8. Lead review cadence — every 6 hours
 
 Authorized by the owner on 2026-10-23. Roughly every 6 hours the Lead runs a review sweep: read new commits/PRs and Message Board entries, verify each lane's finished work against the acceptance criteria in `Docs/development-plan.md` by reading the actual code (never the agent's summary alone), post a `[REVIEW]` comment in the forum on each completed job, ratify or unwind any self-claims made under §5.1, then post a designation entry per lane — `NEXT TASK`, `RESEARCH`, `PAUSED`, `IDLE`, or `POOL-PICK` (§5). Errors and vulnerabilities found during review are logged in `.logs/errors.md`; task state is mirrored into `tasks/todo.md`. A lane with no designation yet keeps its last state, and a lane between sweeps follows the §5.1 claim protocol rather than waiting idle.
