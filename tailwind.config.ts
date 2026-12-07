@@ -6,7 +6,8 @@ import { theme } from "./src/lib/theme";
 // radius and font variables live in src/app/globals.css.
 const { primary, secondary, success, warning, error, neutral } = theme.colors;
 const brandColors = {
-  primary: { ...primary, DEFAULT: primary[500], foreground: neutral[900] },
+  // Use the darker brand shade so the white label meets text contrast requirements.
+  primary: { ...primary, DEFAULT: primary[700], foreground: theme.button.primary.textColor },
   secondary: { ...secondary, DEFAULT: secondary[500], foreground: neutral[900] },
   success: { DEFAULT: success.DEFAULT, foreground: neutral[900] },
   warning: { DEFAULT: warning.DEFAULT, foreground: neutral[900] },
