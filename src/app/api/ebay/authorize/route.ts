@@ -1,9 +1,12 @@
 import type { NextRequest } from 'next/server';
 import type { PoolClient } from 'pg';
+import { randomBytes } from 'node:crypto';
+import { getServerSession } from 'next-auth/next';
 import { apiSuccess, apiError } from '@/lib/api/response';
 import { z } from 'zod';
 import { type eBayConfig, eBayClient } from '@/lib/adapters/ebay/ebay-client';
-import { withTenant, DEV_TENANT_ID } from '@/lib/db/index';
+import { authOptions } from '@/lib/auth/config';
+import { withTenant } from '@/lib/db/index';
 import { assertEncryptionConfigured, encrypt } from '@/lib/crypto/encryption';
 
 /**
@@ -18,7 +21,41 @@ const AuthorizeSchema = z.object({
  * short-lived by design: a stale state is worthless to an attacker and
  * signals a replay attempt.
  */
-const STATE_MAX_AGE_MS = 10 * 60 * 1000; // 10 minutes
+const STATE_MAX_AGE_MINUTES = 10;
+const STATE_MAX_AGE_SECONDS = STATE_MAX_AGE_MINUTES * 60;
+
+const TENANT_UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface AuthorizeSessionUser {
+  id?: unknown;
+  tenantId?: unknown;
+}
+
+/**
+ * Resolve the signed-in user and tenant for an authorization attempt.
+ *
+ * The OAuth state is bound to the session that started the flow, so an
+ * anonymous caller cannot begin a connection and the callback can only redeem
+ * a state created by the same user in the same tenant. Returns null when there
+ * is no usable session, and callers reject with 401.
+ */
+async function getAuthorizeContext(): Promise<{
+  userId: string;
+  tenantId: string;
+} | null> {
+  const session = await getServerSession(authOptions);
+  const user = session?.user as AuthorizeSessionUser | null | undefined;
+
+  const userId = typeof user?.id === 'string' ? user.id : null;
+  const tenantId = typeof user?.tenantId === 'string' ? user.tenantId : null;
+
+  if (!userId || !tenantId || !TENANT_UUID_PATTERN.test(tenantId)) {
+    return null;
+  }
+
+  return { userId, tenantId };
+}
 
 /**
  * All four eBay app credentials are required by the OAuth flow: `ruName` is
@@ -36,43 +73,36 @@ function missingEbayEnv(): string[] {
 }
 
 /**
- * Verify the OAuth state returned by eBay against the value stored at
- * authorize-initiation time.
+ * Verify the OAuth state returned by eBay against the row stored at
+ * authorize-initiation time, and return its environment.
  *
  * The callback previously only decoded the returned state and checked that
  * its tenant prefix matched the dev tenant UUID. A forged state carrying the
- * well-known dev UUID therefore passed. This compares the returned state to
- * the stored value and enforces freshness, failing closed on any mismatch.
+ * well-known dev UUID therefore passed. This looks the state up for the exact
+ * session user and tenant and enforces freshness, failing closed on any
+ * mismatch.
  *
- * @returns true when the state is valid and fresh.
+ * @returns the stored environment, or null when the state is invalid/stale.
  */
-async function verifyStoredState(client: PoolClient, tenantId: string, state: string): Promise<boolean> {
+async function lookupStoredState(
+  client: PoolClient,
+  tenantId: string,
+  userId: string,
+  state: string,
+): Promise<'sandbox' | 'production' | null> {
   const { rows } = await client.query(
-    `SELECT created_at AS issued_at
-       FROM audit_events
-      WHERE tenant_id = $1
-        AND action = 'ebay.auth_initiated'
-        AND metadata->>'state' = $2
-      ORDER BY created_at DESC
+    `SELECT environment
+       FROM ebay_oauth_states
+      WHERE state = $1
+        AND tenant_id = $2
+        AND user_id = $3
+        AND created_at > now() - make_interval(mins => $4)
       LIMIT 1`,
-    [tenantId, state],
+    [state, tenantId, userId, STATE_MAX_AGE_MINUTES],
   );
 
-  if (rows.length === 0) {
-    return false;
-  }
-
-  // The WHERE clause already matches the exact state, so a second comparison
-  // here is dead code. audit_events is append-only (migration 0003), which
-  // also means a stale row cannot shadow a fresh one — the freshness check
-  // below is the replay defence.
-  const row = rows[0] as { issued_at?: string };
-  const issuedAt = row.issued_at ? new Date(row.issued_at).getTime() : NaN;
-  if (!Number.isFinite(issuedAt) || Date.now() - issuedAt > STATE_MAX_AGE_MS) {
-    return false;
-  }
-
-  return true;
+  const environment = rows[0]?.environment;
+  return environment === 'sandbox' || environment === 'production' ? environment : null;
 }
 
 /**
@@ -98,6 +128,12 @@ export async function POST(req: NextRequest) {
 
   const { environment = 'sandbox' } = parseResult.data;
 
+  const context = await getAuthorizeContext();
+  if (!context) {
+    return apiError('Authentication required', null, 401);
+  }
+  const { userId, tenantId } = context;
+
   const missing = missingEbayEnv();
   if (missing.length > 0) {
     return apiError(
@@ -106,9 +142,6 @@ export async function POST(req: NextRequest) {
       400,
     );
   }
-
-  // @agent:forge Replace with session tenantId
-  const tenantId = DEV_TENANT_ID;
 
   try {
     // Load eBay config from environment variables
@@ -120,30 +153,28 @@ export async function POST(req: NextRequest) {
       environment,
     };
 
-    // Generate state parameter for CSRF protection
-    const state = Buffer.from(`${tenantId}:${Date.now()}`).toString('base64');
+    // Generate an unguessable state parameter for CSRF protection
+    const state = randomBytes(32).toString('base64url');
 
     // Create eBay client and get authorization URL
     const oauthClient = new eBayClient(config);
     const authUrl = oauthClient.getAuthorizationUrl(state);
 
-    // Store state in database for verification (audit_events is immutable:
-    // INSERT only, no UPDATE/DELETE — see migration 0003). Rows are never
-    // pruned here, so a periodic cleanup of ebay.auth_initiated rows older
-    // than N days is a separate Medium ops follow-up; migration 0002 already
-    // indexes tenant_id/created_at DESC for that query.
-    //
-    // All DB work runs inside withTenant so the `ghostcart.tenant_id` GUC is
-    // set on the connection before RLS policies evaluate. Without it the
-    // audit_events SELECT in verifyStoredState() sees no rows and every
-    // legitimate callback 401s.
+    // Store the state so the callback can verify and consume it. The row is
+    // bound to the session user and tenant (see getAuthorizeContext).
     try {
       await withTenant(tenantId, async (client: PoolClient) => {
+        await client.query(
+          `INSERT INTO ebay_oauth_states (state, tenant_id, user_id, environment)
+           VALUES ($1, $2, $3, $4)`,
+          [state, tenantId, userId, environment],
+        );
+
         await client.query(
           `INSERT INTO audit_events
              (tenant_id, user_id, action, entity_type, entity_id, metadata, created_at)
             VALUES ($1, NULL, 'ebay.auth_initiated', 'marketplace_connections', NULL, $2, now())`,
-          [tenantId, JSON.stringify({ state, environment })],
+          [tenantId, JSON.stringify({ environment })],
         );
       });
     } catch (error) {
@@ -151,7 +182,7 @@ export async function POST(req: NextRequest) {
       return apiError(`Failed to initiate authorization: ${message}`, null, 500);
     }
 
-    return apiSuccess({ authorizationUrl: authUrl, state, expiresIn: 600 });
+    return apiSuccess({ authorizationUrl: authUrl, state, expiresIn: STATE_MAX_AGE_SECONDS });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     return apiError(`Failed to initiate authorization: ${message}`, null, 500);
@@ -187,8 +218,11 @@ export async function GET(req: NextRequest) {
     return apiError('State parameter is required', null, 400);
   }
 
-  // @agent:forge Replace with session tenantId
-  const tenantId = DEV_TENANT_ID;
+  const context = await getAuthorizeContext();
+  if (!context) {
+    return apiError('Authentication required', null, 401);
+  }
+  const { userId, tenantId } = context;
 
   const missing = missingEbayEnv();
   if (missing.length > 0) {
@@ -199,30 +233,32 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // Load eBay config from environment variables
-  const config: eBayConfig = {
-    appId: process.env.EBAY_APP_ID || '',
-    certId: process.env.EBAY_CERT_ID || '',
-    devId: process.env.EBAY_DEV_ID || '',
-    ruName: process.env.EBAY_RU_NAME || '',
-    environment: 'sandbox',
-  };
-
   try {
-    // Verify the returned state in a short tenant-scoped transaction, then
-    // release the pooled client before any network I/O. withTenant sets the
+    // Look the state up in a short tenant-scoped transaction, then release the
+    // pooled client before any network I/O. withTenant sets the
     // ghostcart.tenant_id GUC before the SELECT; a bare pool query would see
     // no rows and reject every legitimate callback.
-    const stateValid = await withTenant(tenantId, async (client: PoolClient) =>
-      verifyStoredState(client, tenantId, state),
+    const storedEnvironment = await withTenant(tenantId, async (client: PoolClient) =>
+      lookupStoredState(client, tenantId, userId, state),
     );
 
-    if (!stateValid) {
+    if (!storedEnvironment) {
       // A forged, mismatched, or expired state is rejected before any token
       // exchange happens. This is returned, never thrown, so no catch-branch
       // string match is needed.
       return apiError('Invalid or expired state parameter', null, 401);
     }
+
+    // Load eBay config from environment variables. The environment comes from
+    // the stored state, which was recorded when this flow started, rather than
+    // being hardcoded to sandbox.
+    const config: eBayConfig = {
+      appId: process.env.EBAY_APP_ID || '',
+      certId: process.env.EBAY_CERT_ID || '',
+      devId: process.env.EBAY_DEV_ID || '',
+      ruName: process.env.EBAY_RU_NAME || '',
+      environment: storedEnvironment,
+    };
 
     // eBay returns the refresh token only once. Fail before the exchange if
     // the master key is missing, so a configuration error cannot discard it.
@@ -248,7 +284,22 @@ export async function GET(req: NextRequest) {
     // added by migration 0006, so every upsert failed after a successful
     // exchange (#127). withTenant sets the GUC required by migration 0003's
     // RLS WITH CHECK; no bare db.query is used for either write (#130).
-    await withTenant(tenantId, async (client: PoolClient) => {
+    const consumed = await withTenant(tenantId, async (client: PoolClient) => {
+      // Consume the state in the same transaction as the credential write.
+      // rowCount 0 means another callback already consumed it: abort before
+      // storing anything so a replayed callback cannot rebind the connection.
+      const consumed = await client.query(
+        `DELETE FROM ebay_oauth_states
+          WHERE state = $1
+            AND tenant_id = $2
+            AND user_id = $3`,
+        [state, tenantId, userId],
+      );
+
+      if (consumed.rowCount === 0) {
+        return false;
+      }
+
       await client.query(
         `INSERT INTO marketplace_connections
            (tenant_id, marketplace, app_id, cert_id, dev_id, ru_name,
@@ -284,7 +335,13 @@ export async function GET(req: NextRequest) {
          VALUES ($1, NULL, 'ebay.authorized', 'marketplace_connections', NULL, $2, now())`,
         [tenantId, JSON.stringify({ environment: config.environment })],
       );
+
+      return true;
     });
+
+    if (!consumed) {
+      return apiError('Invalid or expired state parameter', null, 401);
+    }
 
     return apiSuccess({
       message: 'Token exchange successful',
