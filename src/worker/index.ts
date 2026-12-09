@@ -536,9 +536,31 @@ export async function processListingSubmitJob(job: Job) {
     throw new Error(`Listing validation failed: ${validation.errors.join(', ')}`);
   }
 
+  // Resolve this tenant's eBay marketplace/policy IDs (#164, finding 12).
+  // NULLs (or no connection row) fall back to the client defaults.
+  const offerSettings = await withTenant(tenantId, async (client) => {
+    const connRes = await client.query(
+      `SELECT marketplace_id, fulfillment_policy_id, payment_policy_id, return_policy_id
+       FROM marketplace_connections
+       WHERE tenant_id = $1 AND marketplace = 'ebay' AND disabled_at IS NULL
+       ORDER BY connected_at DESC
+       LIMIT 1`,
+      [tenantId],
+    );
+    const row = connRes.rows[0];
+    return row
+      ? {
+          marketplaceId: row.marketplace_id,
+          fulfillmentPolicyId: row.fulfillment_policy_id,
+          paymentPolicyId: row.payment_policy_id,
+          returnPolicyId: row.return_policy_id,
+        }
+      : undefined;
+  });
+
   // Submit to eBay
   const ebayClient = getEBayClient();
-  const ebayResponse = await ebayClient.addListing(ebayListing);
+  const ebayResponse = await ebayClient.addListing(ebayListing, offerSettings);
 
   // Update listing with eBay item ID and state
   await withTenant(tenantId, async (client) => {
