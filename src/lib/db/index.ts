@@ -18,7 +18,8 @@ const { Pool } = pg;
  */
 
 const isDev = process.env.NODE_ENV === 'development';
-const isBuild = process.env.CI === 'true' || process.env.NEXT_PHASE !== undefined;
+const isBuild =
+  process.env.CI === 'true' || process.env.NEXT_PHASE === 'phase-production-build';
 
 if (!process.env.DATABASE_URL && !isDev && !isBuild) {
   throw new Error('DATABASE_URL environment variable is required');

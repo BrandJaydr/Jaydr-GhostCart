@@ -7,6 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
+  centsToPrice,
   mapProductToEBayListing,
   mapListingDraftToEBayListing,
   validateEBayListing,
@@ -15,6 +16,20 @@ import {
   type PartialListingData,
 } from '@/lib/adapters/ebay/listing-mapper';
 import type { CanonicalProduct } from '@/lib/types/canonical';
+
+describe('centsToPrice (#165, finding 13)', () => {
+  it('converts 1007 cents to exactly 10.07, not 10.070000000000001', () => {
+    expect(centsToPrice(1007)).toBe(10.07);
+    expect(String(centsToPrice(1007))).toBe('10.07');
+  });
+
+  it('handles whole dollars and zero', () => {
+    expect(centsToPrice(1000)).toBe(10);
+    expect(centsToPrice(0)).toBe(0);
+    expect(centsToPrice(1)).toBe(0.01);
+    expect(centsToPrice(1999)).toBe(19.99);
+  });
+});
 
 describe('eBay Listing Mapper', () => {
   describe('mapProductToEBayListing', () => {
@@ -96,6 +111,29 @@ describe('eBay Listing Mapper', () => {
       expect(result.pictureURLs).toHaveLength(2);
       expect(result.pictureURLs).not.toContain(null);
     });
+
+    it('converts 1007 supplierPriceCents to exactly 10.07 (#165)', () => {
+      const product: CanonicalProduct = {
+        id: 'test-id',
+        tenantId: 'tenant-id',
+        sourceUrl: 'https://example.com',
+        title: 'Float trap',
+        description: 'Test',
+        primaryImageUrl: 'https://example.com/image.jpg',
+        additionalImageUrls: [],
+        currency: 'USD',
+        supplierPriceCents: 1007,
+        availability: 'in_stock',
+        supplierId: 'supplier-id',
+        identifiers: {},
+        rawSourceMetadata: {},
+        confidence: [],
+        importedAt: new Date().toISOString(),
+        lastRefreshedAt: null,
+      };
+
+      expect(mapProductToEBayListing(product).startPrice).toBe(10.07);
+    });
   });
 
   describe('mapListingDraftToEBayListing', () => {
@@ -113,6 +151,11 @@ describe('eBay Listing Mapper', () => {
       expect(result.title).toBe('Test Listing');
       expect(result.startPrice).toBe(24.99);
       expect(result.currency).toBe('USD');
+    });
+
+    it('converts 1007 listPriceCents to exactly 10.07 (#165)', () => {
+      const draft: PartialListingData = { title: 'Float trap', listPriceCents: 1007 };
+      expect(mapListingDraftToEBayListing(draft).startPrice).toBe(10.07);
     });
 
     it('should handle missing fields gracefully', () => {

@@ -19,6 +19,15 @@ export interface MappingOptions {
 }
 
 /**
+ * Convert integer cents to a price with exactly 2 decimal places
+ * (#165, finding 13). Plain `/ 100` yields floats like
+ * 10.070000000000001 for 1007 cents; eBay expects 2-dp prices.
+ */
+export function centsToPrice(cents: number): number {
+  return Number((cents / 100).toFixed(2));
+}
+
+/**
  * Map CanonicalProduct to eBay ListingItem
  */
 export function mapProductToEBayListing(
@@ -46,7 +55,7 @@ export function mapProductToEBayListing(
     description,
     category,
     condition,
-    startPrice: product.supplierPriceCents / 100, // Convert cents to dollars
+    startPrice: centsToPrice(product.supplierPriceCents), // Convert cents to dollars
     currency: product.currency,
     quantity: 1, // Default to 1 for single item
     pictureURLs,
@@ -89,7 +98,7 @@ export function mapListingDraftToEBayListing(
     description,
     category,
     condition,
-    startPrice: (draft.listPriceCents || 0) / 100,
+    startPrice: centsToPrice(draft.listPriceCents || 0),
     currency: draft.currency || 'USD',
     quantity: 1,
     pictureURLs,
