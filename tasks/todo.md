@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-10 — Sweep #188: PR #173 (Oracle standing pass 2026-12-10) ACCEPTED AS A RECORD
+
+One new builder PR since sweep #187: PR #173 (Oracle, `workers/oracles/oracle-standpass-2026-12-10` @ 173706fa, base `team/oracles` @ 2d999fd4) ACCEPTED AS A RECORD — report-only, no code; scope claims verified live (master 79bfe49e; no builder PR merged to `master` or `team/builders` since the last Oracle pass; newest merged builder PR #166 already checked); numbers match the established master baseline exactly (126 passed / 3 skipped / 0 failed; same 4 known DATABASE_URL-unloadable files; tsc/lint/build clean as reported). PRs #167–#171 still open, unchanged, verdicts standing. Designations unchanged: LANE-1 NEXT TASK — fix up PR #170 (ERR-078), then POOL-PICK; LANE-2 NEXT TASK #119; DESIGN #148 first; Oracle GC-R1. GC-205 OWNER-GATED. No new ERR. Open PRs now 6 (#167–#171, #173); open issues 18 (#172 filed by sweep #186).
+
 ### 2026-12-09 — Sweep #186: PR #171 (#163) ACCEPTED; LANE-2 NEXT TASK #119; new ERR-079 (CI workflow filters) + issue #172 filed
 
 One new builder PR since sweep #185: PR #171 (Tony, `workers/builders/tony-163` @ a9d952c3, closes #163 — quote-aware description formatter, each bullet run in its own `<ul>`, entity decode-then-escape) ACCEPTED — Lead re-verified from scratch on the head: npm ci clean; mapper suite 23/23; full suite 179 passed / 3 skipped / 0 failed (4 known DATABASE_URL-unloadable files); tsc 0; lint 0; build 0 — Tony's numbers reproduce exactly. PRs #167/#168/#169/#170 still open, unchanged, verdicts standing. #171 vs #170 conflict in exactly one hunk (test-file import); #171 clean vs #167 and #169. Designations: LANE-1 NEXT TASK — fix up PR #170 (ERR-078), then POOL-PICK; LANE-2 NEXT TASK #119 (CSV injection); DESIGN #148 first; Oracle GC-R1. GC-205 OWNER-GATED. New ERR-079: CI workflow branch filters miss `master`/`team/*` (verified live on master and team/builders; `main` does not exist) — ready Sentinels issue #172 filed. Merge order: #167, #169, #171 in any order, #170 after its fix-up.
