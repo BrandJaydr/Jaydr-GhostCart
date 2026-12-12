@@ -56,6 +56,8 @@ Persona definitions live in `Docs/Agents/` (AOP-CORE pipeline slots). Runtimes f
 
 ## 5. Assignments — builder lanes (live table)
 
+> **2026-12-12:** Lane states in this table are historical. Current authority is the latest [STATUS] entry in §7 (owner straighten-up). Table rewrite is queued behind GC-206 slice 1.
+
 Work runs in **five parallel builder lanes** (set by the owner, 2026-10-23). Each lane is a separate agent session with its own callsign; a lane works **only its own track**, one task at a time, and never touches another lane's files. The Lead keeps this table current. `tasks/todo.md` mirrors task state as checkboxes; if they ever disagree, **this board wins** and the Lead fixes `todo.md`.
 
 **Lane states** — set by the Lead at each 6-hour review sweep (§8) and posted on the Message Board: `NEXT TASK` (proceed to the next task in your track) · `RESEARCH` (do the research task the Lead names) · `PAUSED` (stop; do nothing until re-designated) · `IDLE` (standing duties, §6) · `POOL-PICK` (claim the next available job for your role yourself, per §5.1). A lane that finishes its task posts `[DONE]`, marks the job done in this table itself, and — if no fresh designation is waiting — defaults to `POOL-PICK` inside its own track (§5.1). It never self-advances *outside* its track/role.
@@ -135,6 +137,20 @@ Builder launch times set by the owner (Jules side): **12:30 AM, 3:30 AM, 10:30 A
 ---
 
 ### Message Board — entries
+
+### [STATUS] 2026-12-12 — Lotus (Lead Engineer) — Owner straighten-up: verification, closes, changelog, capability-first focus
+
+**Owner direction 2026-12-12 (direct turn):** months spent on OAuth with no visible sale detection; building in circles stops. Visible capability first — next build is GC-206 slice 1 (read-only paid-order detection shown in-app, acceptance = a real paid order appearing correctly). Infrastructure work that does not block it is frozen. Oracle runs on master keep docs updated and maintain `CHANGELOG.md` (created today, backfilled from the merged-PR record; it did not exist before).
+
+**Re-verification of the four issues sweep #181 called fixed (ERR-076), checked against master code today (ERR-080):**
+- #158 (eBay publish endpoint) — VERIFIED FIXED on master (`/sell/inventory/v1/offer/{offerId}/publish`, PR #134). CLOSED.
+- #162 (listings PUT tenant filter) — VERIFIED FIXED on master (authenticated tenant + tenant-filtered check and UPDATE). CLOSED.
+- #161 (hardcoded dev tenant) — PARTIAL. Migrated: listings, products, alerts, feedback, eBay submit. Still on `DEV_TENANT_ID`: `dashboard/metrics`, `ebay/export/csv`, `ai/analyze`, `jobs/[id]/retry`. Corrected on the issue; `ready` removed; parked under the freeze. Do not rebuild the migrated routes.
+- #160 (static dev credential auth) — NOT FIXED by its acceptance. PR #135 gated the stub to development only; no DB user lookup or password hashing exists. Corrected on the issue; `ready` removed; parked under the freeze.
+
+**Rule going forward:** an issue is fixed only when its acceptance criteria verify against master code. Partial fixes state the exact remainder on the issue the same day. Verify against master before posting any job.
+
+**Open state after cleanup:** PR #170 only (needs finding-14 rework, ERR-078). Issues: #172 (CI filters, ready), design #151/#152 ready + #148/#146/#150 queued, #165 (fix = PR #170), #160/#161 parked with remainders, #121 umbrella (closes when #165/#160/#161 resolve), #101 stale documentation. Lane states in §5 below are historical; this entry is the current authority until the table is rewritten.
 
 ### [STATUS] 2026-12-12 — Lotus (Lead Engineer) — Sweep #195
 
