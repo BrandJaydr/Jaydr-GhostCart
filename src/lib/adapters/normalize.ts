@@ -242,9 +242,17 @@ export function scoreCsvRow(
       warnings: normalizeAvailability(row.availability) === 'unknown' ? ['Availability unknown'] : [],
     },
     {
+      // Confidence reflects accepted identifiers only (#119): an invalid
+      // sku that sanitizeSku omits must not score as a present identifier.
       field: 'identifiers',
-      score: (row.sku ?? row.gtin ?? row.upc ?? '').trim().length > 0 ? 1 : 0.4,
-      warnings: (row.sku ?? row.gtin ?? row.upc ?? '').trim().length === 0 ? ['No SKU/identifier'] : [],
+      score:
+        sanitizeSku(row.sku) ?? sanitizeBarcode(row.gtin) ?? sanitizeBarcode(row.upc)
+          ? 1
+          : 0.4,
+      warnings:
+        sanitizeSku(row.sku) ?? sanitizeBarcode(row.gtin) ?? sanitizeBarcode(row.upc)
+          ? []
+          : ['No SKU/identifier'],
     },
     {
       field: 'required',
@@ -264,6 +272,55 @@ export const REQUIRED_CSV_KEYS = [
   'source_url',
 ];
 
+/**
+ * CSV data-injection guardrails (#119). CSV rows are untrusted supplier
+ * input: free-text fields are stripped of markup/quotes/control
+ * characters and spreadsheet-formula prefixes are neutralised, while
+ * identifiers are validated by charset — never silently "cleaned" by
+ * deleting characters, which turns distinct invalid IDs into the same
+ * valid-looking value (e.g. sku "AB!12" colliding with "AB12").
+ */
+
+/** Strip markup, quotes and control chars; neutralise formula prefixes (= + - @ | %). */
+export function sanitizeCsvText(value: string): string {
+  const stripped = value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/\t/g, ' ')
+    .replace(/[<>"'&]/g, '')
+    .trim();
+
+  return /^[=+@|%]/.test(stripped) || stripped.startsWith('-')
+    ? `'${stripped}`
+    : stripped;
+}
+
+/**
+ * SKU whitelist: letters, digits, spaces, hyphens, underscores.
+ * A value containing anything else is omitted entirely, never mutated.
+ */
+export function sanitizeSku(value: string | undefined): string | undefined {
+  const sku = (value ?? '').trim();
+  if (!sku || sku.length > 64 || !/^[A-Za-z0-9][A-Za-z0-9 _-]*$/.test(sku)) {
+    return undefined;
+  }
+  return sku;
+}
+
+/**
+ * Barcode whitelist (GTIN/UPC): digits, with spaces/hyphens allowed as
+ * separators and removed. Any other character (letters included) omits
+ * the value entirely — "fake01234567" must not become "01234567" — and
+ * the digit count must be 8–14, so "123" is not stored as a GTIN.
+ */
+export function sanitizeBarcode(value: string | undefined): string | undefined {
+  const raw = (value ?? '').trim();
+  if (!raw || !/^[0-9][0-9\s-]*$/.test(raw)) {
+    return undefined;
+  }
+  const digits = raw.replace(/[\s-]/g, '');
+  return digits.length >= 8 && digits.length <= 14 ? digits : undefined;
+}
+
 /** Build a CanonicalProduct from one CSV row (see csv.adapter.ts). */
 export function normalizeCsvRow(
   row: Record<string, string>,
@@ -274,15 +331,21 @@ export function normalizeCsvRow(
   const price = priceToMinorUnits(row.supplier_price_cents ?? row.price);
   const confidence = scoreCsvRow(row, REQUIRED_CSV_KEYS);
 
+  const title = sanitizeCsvText(row.title ?? '');
+  const description = sanitizeCsvText(row.description ?? '');
+  const sku = sanitizeSku(row.sku);
+  const gtin = sanitizeBarcode(row.gtin);
+  const upc = sanitizeBarcode(row.upc);
+
   return {
     id: `product_${Buffer.from(sourceUrl).toString('base64url').slice(0, 12)}`,
     tenantId,
-    title: (row.title ?? '').trim(),
-    description: (row.description ?? '').trim(),
+    title,
+    description,
     identifiers: {
-      ...(row.sku ? { sku: row.sku.trim() } : {}),
-      ...(row.gtin ? { gtin: row.gtin.trim() } : {}),
-      ...(row.upc ? { upc: row.upc.trim() } : {}),
+      ...(sku ? { sku } : {}),
+      ...(gtin ? { gtin } : {}),
+      ...(upc ? { upc } : {}),
     },
     primaryImageUrl: (row.primary_image_url ?? '').trim() || null,
     additionalImageUrls: (row.additional_image_urls ?? '')
@@ -296,7 +359,14 @@ export function normalizeCsvRow(
     supplierId,
     rawSourceMetadata: {
       adapter: 'csv',
-      originalRow: row,
+      // Sanitised snapshot only — never the raw untrusted CSV row (#119).
+      originalRow: {
+        title,
+        description,
+        ...(sku ? { sku } : {}),
+        ...(gtin ? { gtin } : {}),
+        ...(upc ? { upc } : {}),
+      },
     },
     confidence,
     importedAt: new Date().toISOString(),

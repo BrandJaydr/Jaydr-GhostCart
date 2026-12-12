@@ -63,6 +63,94 @@ describe('normalize.ts CSV helpers', () => {
     expect(typeof product.importedAt).toBe('string');
   });
 
+  // #119 follow-up (Change Reviewer): invalid identifiers must be omitted,
+  // never silently mutated into a different valid-looking value.
+  describe('identifier sanitisation (#119)', () => {
+    const build = (extra: Record<string, string>) =>
+      normalizeCsvRow(
+        { title: 'T', description: 'D', source_url: 'https://feed.example/x', ...extra },
+        'tenant-1',
+        'csv',
+        'https://feed.example/x',
+      );
+
+    it('omits sku "AB!12" instead of silently turning it into "AB12" (collision)', () => {
+      expect(build({ sku: 'AB!12' }).identifiers.sku).toBeUndefined();
+      expect(build({ sku: 'AB12' }).identifiers.sku).toBe('AB12');
+    });
+
+    it('keeps a sku with allowed separators verbatim, distinct from the compact form', () => {
+      expect(build({ sku: 'AB 12' }).identifiers.sku).toBe('AB 12');
+      expect(build({ sku: 'SKU-001_A' }).identifiers.sku).toBe('SKU-001_A');
+    });
+
+    it('omits a formula-prefixed sku by charset', () => {
+      expect(build({ sku: '=CMD|calc' }).identifiers.sku).toBeUndefined();
+    });
+
+    it('omits gtin "fake01234567" instead of storing the false barcode "01234567"', () => {
+      expect(build({ gtin: 'fake01234567' }).identifiers.gtin).toBeUndefined();
+      expect(build({ gtin: '012345678905' }).identifiers.gtin).toBe('012345678905');
+    });
+
+    it('removes only spaces/hyphens (allowed barcode separators) from gtin/upc', () => {
+      expect(build({ gtin: '0 12345 67890 5' }).identifiers.gtin).toBe('012345678905');
+      expect(build({ upc: '0123-4567-8905' }).identifiers.upc).toBe('012345678905');
+    });
+
+    it('requires 8-14 digits after separator removal (no "123" as a GTIN)', () => {
+      expect(build({ gtin: '123' }).identifiers.gtin).toBeUndefined();
+      expect(build({ gtin: '1234567' }).identifiers.gtin).toBeUndefined();
+      expect(build({ gtin: '12345678' }).identifiers.gtin).toBe('12345678');
+      expect(build({ gtin: '12345678901234' }).identifiers.gtin).toBe('12345678901234');
+      expect(build({ gtin: '123456789012345' }).identifiers.gtin).toBeUndefined();
+      // Length is judged after removing allowed separators.
+      expect(build({ gtin: '1234 5678' }).identifiers.gtin).toBe('12345678');
+      expect(build({ gtin: '123-456' }).identifiers.gtin).toBeUndefined();
+    });
+
+    it('scores identifier confidence from accepted identifiers only', () => {
+      const invalidOnly = build({ sku: 'AB!12' });
+      const invalidField = invalidOnly.confidence.find((c) => c.field === 'identifiers');
+      expect(invalidField?.score).toBe(0.4);
+      expect(invalidField?.warnings).toContain('No SKU/identifier');
+
+      const shortBarcodeOnly = build({ gtin: '123' });
+      const barcodeField = shortBarcodeOnly.confidence.find((c) => c.field === 'identifiers');
+      expect(barcodeField?.score).toBe(0.4);
+      expect(barcodeField?.warnings).toContain('No SKU/identifier');
+
+      const valid = build({ sku: 'AB12' });
+      const validField = valid.confidence.find((c) => c.field === 'identifiers');
+      expect(validField?.score).toBe(1);
+      expect(validField?.warnings).toEqual([]);
+    });
+
+    it('omits upc containing letters', () => {
+      expect(build({ upc: '01234567890A' }).identifiers.upc).toBeUndefined();
+    });
+
+    it('strips markup/quotes/control chars and neutralises formula prefixes in title/description', () => {
+      const product = build({
+        title: '=HYPERLINK("http://evil.example")',
+        description: '<b>Hi</b> "quoted" ab',
+      });
+
+      expect(product.title).toBe("'=HYPERLINK(http://evil.example)");
+      expect(product.description).toBe('bHi/b quoted ab');
+      expect(product.title).not.toContain('"');
+    });
+
+    it('never stores the raw CSV row in metadata', () => {
+      const product = build({ title: '<script>x</script>', sku: 'AB!12', gtin: 'fake1' });
+      const metadata = JSON.stringify(product.rawSourceMetadata);
+
+      expect(metadata).not.toContain('<script>');
+      expect(metadata).not.toContain('AB!12');
+      expect(metadata).not.toContain('fake1');
+    });
+  });
+
   it('flags missing images in confidence warnings', () => {
     const product = normalizeCsvRow(
       { title: 'No Img', source_url: 'https://feed.example/none' },
