@@ -64,7 +64,7 @@ See the [project status map](Docs/PROJECT-STATUS.md) for implemented capabilitie
 
 - #115 [Sentinel] Dev CredentialsProvider posture decision: keep, gate to development (#107)
 - #114 [Sentinel] RANGER scan evidence for PR #102 next-auth upgrade (closes #106)
-- #120 [Oracle] Standing pass 2026-11-19: master + team/builders clean; #111/#112 verified
+- #120 [Oracle] Standing pass 2026-11-19: master + team/builders clean; PRs #111/#112 verified
 - #110 Oracle standing pass 2026-11-17: clean (master @ 07a07d6)
 - #109 [Oracle] Standing pass 2026-11-15: master checks clean; #102/#103 reviewed (2 tracked low notes)
 ## 2026-11-18
@@ -125,4 +125,4 @@ See the [project status map](Docs/PROJECT-STATUS.md) for implemented capabilitie
 - #2 Curser branch
 ## 2026-08-07
 
-- #1 Implement product.import worker, fix broken imports, and enhance project workflows
+- #1 Implement product.import worker, fix broken imports, add Dockerfile.d…
