@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-12 — Sweep #194: owner merge round verified — seven accepted PRs merged into team branches; only #170 open
+
+Owner merge round 2026-12-11 ~8:43–8:46 PM ET, verified live: #167/#169/#171/#174 merged into `team/builders` (tip fed85436), #168/#173/#175 into `team/oracles` (tip 2056c142); issues #119/#159/#163/#164 closed by the merges, open issues now 14. No new builder PRs or board posts; master still 8a187b46 — builders-to-master consolidation still not started. Only open PR #170 (FIXES NEEDED per ERR-078; fix-up now rebases onto current `team/builders`). Designations unchanged: LANE-1 NEXT TASK — fix up PR #170, then POOL-PICK; LANE-2 POOL-PICK; DESIGN #148 first; Oracle GC-R1. GC-205 OWNER-GATED. No new ERR.
+
 ### 2026-12-11 — Sweep #192: PR #175 (Oracle standing pass 2026-12-11) ACCEPTED AS A RECORD
 
 One new builder PR since sweep #190 (no-op): PR #175 (Oracle, `workers/oracles/oracle-standpass-2026-12-11` @ c6d11d69, base `team/oracles` @ 2d999fd4) ACCEPTED AS A RECORD — report-only, no code; scope claims verified live (master e959a625; no builder PR merged to `master` or `team/builders` since the last Oracle pass; newest merged builder PR #166 already checked); numbers match the established master baseline exactly (126 passed / 3 skipped / 0 failed; same 4 known DATABASE_URL-unloadable files; tsc/lint/build clean as reported). [CLAIM] ratified in substance (standing pass proper — 0 `team: oracles` + `ready` issues; no board [CLAIM] post, no [CLAIM] commit — protocol miss noted). PRs #167–#171, #173, #174 still open, unchanged, verdicts standing. Designations unchanged: LANE-1 NEXT TASK — fix up PR #170 (ERR-078), then POOL-PICK; LANE-2 POOL-PICK; DESIGN #148 first; Oracle GC-R1. GC-205 OWNER-GATED. No new ERR. Note: sweep #191 left only an empty staged push and no sweep record — its push never landed; this sweep re-verified master from scratch. Open PRs now 8 (#167–#171, #173–#175); open issues 18.
