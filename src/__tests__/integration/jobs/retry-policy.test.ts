@@ -7,7 +7,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '@/lib/db/index';
 
-describe('Job Management', () => {
+// Needs a live database; skip cleanly when DATABASE_URL is not configured
+// (the lazy db pool now raises a clear error on first use instead of
+// failing to load the file — #159).
+describe.skipIf(!process.env.DATABASE_URL)('Job Management', () => {
   beforeEach(async () => {
     // Clean up test data
     await db.query('DELETE FROM jobs WHERE tenant_id = $1', ['00000000-0000-0000-0000-000000000001']);
