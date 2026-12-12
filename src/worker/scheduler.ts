@@ -34,6 +34,17 @@ export interface EnqueuedRefreshJob {
  * Calculates the next run date based on a cron expression.
  * Returns null if the cron expression cannot be parsed.
  */
+/**
+ * Builds the BullMQ jobId/idempotency key for one scheduled refresh.
+ *
+ * Minute-granular (not hour-granular): two ticks in the same hour for the
+ * same product must not collide, or BullMQ silently drops the second job
+ * as a duplicate (#164, Pass 1 finding 8).
+ */
+export function buildRefreshIdempotencyKey(scheduleId: string, productId: string, at: Date): string {
+  return `refresh:${scheduleId}:${productId}:${at.toISOString().slice(0, 16)}`;
+}
+
 export function calculateNextRunAt(scheduleCron: string, currentDate = new Date()): Date | null {
   try {
     const interval = cronParser.parseExpression(scheduleCron, { currentDate });
@@ -98,7 +109,7 @@ export async function processScheduledRefreshes(
 
     for (const prod of productsToRefresh) {
       const supplierId = prod.supplier_id ?? 'csv'; // default supplier fallback if not explicitly linked
-      const idempotencyKey = `refresh:${scheduleRow.id}:${prod.id}:${now.toISOString().slice(0, 13)}`;
+      const idempotencyKey = buildRefreshIdempotencyKey(scheduleRow.id, prod.id, now);
 
       const jobPayload = {
         scheduleId: scheduleRow.id,
