@@ -74,10 +74,13 @@ export async function checkRateLimit(
     const remaining = Math.max(0, limit - currentCount);
     const allowed = currentCount < limit;
 
+    // The window only fully resets once entries added now age out, i.e.
+    // one window from now. `windowStart + window` equals `now`, so the
+    // old value reported a reset time already in the past (#164, finding 9).
     return {
       allowed,
       remaining,
-      resetAt: new Date(windowStart + window * 1000),
+      resetAt: new Date(now + window * 1000),
       limit,
     };
   } catch (err) {

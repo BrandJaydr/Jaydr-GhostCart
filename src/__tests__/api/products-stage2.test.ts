@@ -1,13 +1,20 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('@/lib/db/index.js', () => ({
-  db: {
+vi.mock('@/lib/db/index.js', () => {
+  const db = {
     query: vi.fn(async () => ({ rowCount: 0, rows: [] })),
     connect: vi.fn(async () => ({ query: vi.fn(async () => undefined), release: vi.fn() })),
-  },
-  withTenant: vi.fn(async (_tenantId: string, work: (client: unknown) => Promise<unknown>) => work({})),
-  DEV_TENANT_ID: '00000000-0000-0000-0000-000000000001',
-  setTenantContextOn: vi.fn(async () => undefined),
+  };
+  return {
+    db,
+    withTenant: vi.fn(async (_tenantId: string, work: (client: unknown) => Promise<unknown>) => work(db)),
+    DEV_TENANT_ID: '00000000-0000-0000-0000-000000000001',
+    setTenantContextOn: vi.fn(async () => undefined),
+  };
+});
+
+vi.mock('@/lib/auth/tenant', () => ({
+  getAuthenticatedTenantId: vi.fn(async () => '00000000-0000-0000-0000-000000000001'),
 }));
 
 const { POST: approveProduct } = await import('@/app/api/products/[id]/approve/route');
@@ -15,6 +22,14 @@ const { POST: refreshProduct } = await import('@/app/api/products/[id]/refresh/r
 import { NextRequest } from 'next/server';
 
 const PROD_UUID = '22222222-2222-2222-2222-222222222222';
+
+beforeEach(async () => {
+  // Approve tests override withTenant; restore the default for other suites.
+  const { db: mockDb, withTenant } = await import('@/lib/db/index.js');
+  (withTenant as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+    async (_tenantId: string, work: (client: unknown) => Promise<unknown>) => work(mockDb),
+  );
+});
 
 describe('POST /api/products/[id]/approve', () => {
   it('returns 400 for a non-UUID id', async () => {

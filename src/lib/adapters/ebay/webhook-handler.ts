@@ -9,6 +9,7 @@
 
 import { createHmac, timingSafeEqual } from 'crypto';
 import { db } from '@/lib/db/index';
+import type { PoolClient } from 'pg';
 
 export interface WebhookEvent {
   eventType: string;
@@ -68,10 +69,11 @@ export async function storeWebhookEvent(
   tenantId: string,
   marketplace: string,
   event: WebhookEvent,
+  client: Pick<PoolClient, 'query'> = db,
 ): Promise<{ stored: boolean; duplicate: boolean }> {
   try {
     // Check for duplicate event
-    const existing = await db.query(
+    const existing = await client.query(
       `SELECT id FROM webhook_events
        WHERE tenant_id = $1 AND marketplace = $2 AND event_id = $3
        LIMIT 1`,
@@ -83,7 +85,7 @@ export async function storeWebhookEvent(
     }
 
     // Store new event
-    await db.query(
+    await client.query(
       `INSERT INTO webhook_events
          (tenant_id, marketplace, event_type, event_id, payload, signature, verified, created_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, now())`,
@@ -108,13 +110,17 @@ export async function storeWebhookEvent(
 /**
  * Mark webhook event as processed
  */
-export async function markWebhookEventProcessed(eventId: string): Promise<void> {
+export async function markWebhookEventProcessed(
+  eventId: string,
+  tenantId: string,
+  client: Pick<PoolClient, 'query'> = db,
+): Promise<void> {
   try {
-    await db.query(
+    await client.query(
       `UPDATE webhook_events
        SET processed = true, processed_at = now()
-       WHERE event_id = $1`,
-      [eventId],
+       WHERE event_id = $1 AND tenant_id = $2`,
+      [eventId, tenantId],
     );
   } catch (err) {
     console.error('[webhook-handler] Mark processed error:', err);

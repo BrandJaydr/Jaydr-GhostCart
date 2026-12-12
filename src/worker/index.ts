@@ -24,6 +24,10 @@ import type { CanonicalProduct } from '../lib/types/canonical.js';
 import { randomUUID } from 'node:crypto';
 import { notify } from '../lib/alerts/index.js';
 import { processScheduledRefreshes } from './scheduler.js';
+import {
+  ALIEXPRESS_TOKEN_REFRESH_INTERVAL_MS,
+  processAliExpressTokenRefreshes,
+} from './aliexpress-token-refresh.js';
 
 console.warn('[Worker] Starting GhostCart worker process...');
 
@@ -39,6 +43,15 @@ const schedulerTimer = setInterval(() => {
 void processScheduledRefreshes().catch((err) => {
   console.error('[Worker] Initial scheduled refresh check failed:', (err as Error).message);
 });
+
+// GC-303: rotate expiring AliExpress tokens on a dedicated tick. Failures are
+// alerted inside the processor (see aliexpress-token-refresh.ts); this catch is
+// only for a fatal sweep error, and never stops the interval.
+const tokenRefreshTimer = setInterval(() => {
+  void processAliExpressTokenRefreshes().catch((err) => {
+    console.error('[Worker] AliExpress token refresh tick failed:', (err as Error).message);
+  });
+}, ALIEXPRESS_TOKEN_REFRESH_INTERVAL_MS);
 
 /**
  * Persistence helpers for the product.import worker.
@@ -360,16 +373,24 @@ export const refreshWorker = new Worker(
       throw new Error(`Unknown supplier adapter: ${supplierId}`);
     }
 
-    // Get current product data for change detection
+    // Get current product data for change detection, plus the supplier-side
+    // product id captured at import time (GC-206): `products.id` is an internal
+    // UUID, but adapters resolve by their supplier identifier, persisted in
+    // `identifiers.product_id` by persistImport.
     const currentProduct = await db.query(
-      'SELECT supplier_price_cents, current_stock FROM products WHERE id = $1',
+      'SELECT supplier_price_cents, current_stock, identifiers FROM products WHERE id = $1',
       [productId],
     );
 
     const oldPrice = (currentProduct.rowCount ?? 0) > 0 ? currentProduct.rows[0].supplier_price_cents : null;
     const oldStock = (currentProduct.rowCount ?? 0) > 0 ? currentProduct.rows[0].current_stock : null;
 
-    const product = await adapter.fetchProduct(productId, tenantId);
+    const identifiers = (currentProduct.rows[0]?.identifiers ?? null) as Record<string, unknown> | null;
+    const supplierProductId =
+      typeof identifiers?.product_id === 'string' && identifiers.product_id.length > 0
+        ? identifiers.product_id
+        : productId;
+    const product = await adapter.fetchProduct(supplierProductId, tenantId);
 
     let persisted = true;
     let priceChanged = false;
@@ -515,9 +536,31 @@ export async function processListingSubmitJob(job: Job) {
     throw new Error(`Listing validation failed: ${validation.errors.join(', ')}`);
   }
 
+  // Resolve this tenant's eBay marketplace/policy IDs (#164, finding 12).
+  // NULLs (or no connection row) fall back to the client defaults.
+  const offerSettings = await withTenant(tenantId, async (client) => {
+    const connRes = await client.query(
+      `SELECT marketplace_id, fulfillment_policy_id, payment_policy_id, return_policy_id
+       FROM marketplace_connections
+       WHERE tenant_id = $1 AND marketplace = 'ebay' AND disabled_at IS NULL
+       ORDER BY connected_at DESC
+       LIMIT 1`,
+      [tenantId],
+    );
+    const row = connRes.rows[0];
+    return row
+      ? {
+          marketplaceId: row.marketplace_id,
+          fulfillmentPolicyId: row.fulfillment_policy_id,
+          paymentPolicyId: row.payment_policy_id,
+          returnPolicyId: row.return_policy_id,
+        }
+      : undefined;
+  });
+
   // Submit to eBay
   const ebayClient = getEBayClient();
-  const ebayResponse = await ebayClient.addListing(ebayListing);
+  const ebayResponse = await ebayClient.addListing(ebayListing, offerSettings);
 
   // Update listing with eBay item ID and state
   await withTenant(tenantId, async (client) => {
@@ -652,6 +695,7 @@ listingWorker.on('failed', (job, err) => {
 process.on('SIGTERM', async () => {
   console.warn('[Worker] Shutting down...');
   clearInterval(schedulerTimer);
+  clearInterval(tokenRefreshTimer);
   await Promise.allSettled([importWorker.close(), refreshWorker.close(), listingWorker.close()]);
   process.exit(0);
 });

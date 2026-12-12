@@ -1,7 +1,9 @@
 import type { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api/response';
 import { z } from 'zod';
-import { db, DEV_TENANT_ID } from '@/lib/db/index';
+import { withTenant } from '@/lib/db/index';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
+import { getAuthenticatedUserId } from '@/lib/auth/session-user';
 
 /**
  * Schema for feedback submission
@@ -15,7 +17,7 @@ const FeedbackSchema = z.object({
 
 /**
  * POST /api/feedback
- * Submit feedback
+ * Submit feedback for the authenticated user and tenant.
  */
 export async function POST(req: NextRequest) {
   let body: unknown;
@@ -32,34 +34,38 @@ export async function POST(req: NextRequest) {
 
   const { category, title, description, priority = 'medium' } = parseResult.data;
 
-  // @agent:forge Replace this with the tenantId and userId resolved from the
-  // authenticated session once next-auth is configured.
-  const tenantId = DEV_TENANT_ID;
-  const userId = '00000000-0000-0000-0000-000000000001';
+  const tenantId = await getAuthenticatedTenantId();
+  const userId = await getAuthenticatedUserId();
+  if (!tenantId || !userId) {
+    return apiError('Unauthorized', null, 401);
+  }
 
   try {
-    const result = await db.query(
-      `INSERT INTO feedback (tenant_id, user_id, category, title, description, priority, status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'new')
-       RETURNING id, created_at`,
-      [tenantId, userId, category, title, description, priority],
-    );
+    const created = await withTenant(tenantId, async (client) => {
+      const result = await client.query(
+        `INSERT INTO feedback (tenant_id, user_id, category, title, description, priority, status)
+         VALUES ($1, $2, $3, $4, $5, $6, 'new')
+         RETURNING id, created_at`,
+        [tenantId, userId, category, title, description, priority],
+      );
 
-    // Increment feedback count for beta user
-    await db.query(
-      `UPDATE beta_users
-       SET feedback_count = feedback_count + 1
-       WHERE tenant_id = $1 AND user_id = $2`,
-      [tenantId, userId],
-    );
+      await client.query(
+        `UPDATE beta_users
+         SET feedback_count = feedback_count + 1
+         WHERE tenant_id = $1 AND user_id = $2`,
+        [tenantId, userId],
+      );
+
+      return result.rows[0];
+    });
 
     return apiSuccess({
-      id: result.rows[0].id,
+      id: created.id,
       category,
       title,
       priority,
       status: 'new',
-      createdAt: result.rows[0].created_at,
+      createdAt: created.created_at,
     });
   } catch (err) {
     console.error('[api/feedback] POST error:', err);
@@ -69,15 +75,17 @@ export async function POST(req: NextRequest) {
 
 /**
  * GET /api/feedback
- * List feedback for current tenant
+ * List feedback for the authenticated tenant.
  */
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const category = url.searchParams.get('category');
   const status = url.searchParams.get('status');
 
-  // @agent:forge Replace with session tenantId
-  const tenantId = DEV_TENANT_ID;
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) {
+    return apiError('Unauthorized', null, 401);
+  }
 
   try {
     const conditions: string[] = ['tenant_id = $1'];
@@ -98,12 +106,14 @@ export async function GET(req: NextRequest) {
 
     const whereClause = conditions.join(' AND ');
 
-    const result = await db.query(
-      `SELECT id, category, title, description, priority, status, created_at, updated_at
-       FROM feedback
-       WHERE ${whereClause}
-       ORDER BY created_at DESC`,
-      values,
+    const result = await withTenant(tenantId, (client) =>
+      client.query(
+        `SELECT id, category, title, description, priority, status, created_at, updated_at
+         FROM feedback
+         WHERE ${whereClause}
+         ORDER BY created_at DESC`,
+        values,
+      ),
     );
 
     const feedback = result.rows.map((row) => ({

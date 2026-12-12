@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api/response';
-import { db, DEV_TENANT_ID } from '@/lib/db';
+import { withTenant } from '@/lib/db';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 import { ProductRefreshSchema } from '@/lib/validation/schemas';
 
 /**
@@ -31,23 +32,33 @@ export async function POST(
     return apiError('Validation failed', parseResult.error.flatten().fieldErrors, 400);
   }
 
-  const tenantId = DEV_TENANT_ID;
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) {
+    return apiError('Unauthorized', null, 401);
+  }
 
   try {
     // Resolve the product's supplier adapter to hand to the refresh job.
-    const row = await db.query(
-      `SELECT ps.supplier_id FROM products p
-         LEFT JOIN product_sources ps ON ps.product_id = p.id
-        WHERE p.id = $1 LIMIT 1`,
-      [productId],
-    );
-    if (row.rowCount === 0) {
+    const supplierId = await withTenant(tenantId, async (client) => {
+      const row = await client.query(
+        `SELECT ps.supplier_id FROM products p
+           LEFT JOIN product_sources ps ON ps.product_id = p.id
+          WHERE p.id = $1 AND p.tenant_id = $2 LIMIT 1`,
+        [productId, tenantId],
+      );
+      if (row.rowCount === 0) {
+        return null;
+      }
+      const supplier = await client.query(
+        'SELECT adapter_id FROM suppliers WHERE id = $1 AND tenant_id = $2 LIMIT 1',
+        [row.rows[0].supplier_id, tenantId],
+      );
+      return (supplier.rows[0]?.adapter_id as string | undefined) ?? null;
+    });
+
+    if (supplierId === null) {
       return apiError('Product not found', null, 404);
     }
-    const supplierRow = row.rows[0];
-    const supplierId = (
-      await db.query(`SELECT adapter_id FROM suppliers WHERE id = $1 LIMIT 1`, [supplierRow.supplier_id])
-    ).rows[0]?.adapter_id;
     if (!supplierId) {
       return apiError('Product has no resolvable supplier adapter', null, 409);
     }

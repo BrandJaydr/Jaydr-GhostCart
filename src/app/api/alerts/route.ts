@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api/response';
-import { db, DEV_TENANT_ID } from '@/lib/db/index';
+import { withTenant } from '@/lib/db/index';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 import { z } from 'zod';
 
 /**
@@ -23,8 +24,10 @@ export async function GET(req: NextRequest) {
   }
   const { status, severity, limit, offset } = parsed.data;
 
-  // @agent:forge replace with authenticated session tenant
-  const tenantId = DEV_TENANT_ID;
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) {
+    return apiError('Unauthorized', null, 401);
+  }
 
   try {
     const conditions: string[] = ['tenant_id = $1'];
@@ -43,13 +46,15 @@ export async function GET(req: NextRequest) {
     }
 
     const where = conditions.join(' AND ');
-    const result = await db.query(
-      `SELECT id, tenant_id, alert_type, severity, message, payload, channel, status, created_at, read_at
-         FROM alert_events
-        WHERE ${where}
-        ORDER BY created_at DESC
-        LIMIT $${idx} OFFSET $${idx + 1}`,
-      [...values, limit, offset],
+    const result = await withTenant(tenantId, (client) =>
+      client.query(
+        `SELECT id, tenant_id, alert_type, severity, message, payload, channel, status, created_at, read_at
+           FROM alert_events
+          WHERE ${where}
+          ORDER BY created_at DESC
+          LIMIT $${idx} OFFSET $${idx + 1}`,
+        [...values, limit, offset],
+      ),
     );
 
     return apiSuccess(result.rows);
