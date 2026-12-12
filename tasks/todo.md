@@ -7,6 +7,11 @@
 
 ## Changelog
 
+### 2026-12-12 — Sweep #195: consolidation landed on master (#176–#179); only #170 open
+
+All four team branches merged to master 2026-12-12 ~4:09–4:18 AM ET (builders #176, sentinels #177, oracles #178, design #179; master head 419af5be), each merge recording consolidated-tree gates green (231 passed / 29 skipped / 0 failed, tsc/lint/build clean). Board/todo on master matched sweep #194's copies byte-for-byte before this update. Open issues 13; only open PR #170 (FIXES NEEDED per ERR-078, fix-up rebases onto master). #158/#160/#161/#162 still open+ready though fixed on master (ERR-076) — direct-turn closure flagged. GC-206 unblocked, awaiting Cruze's approval to post. Designations: LANE-1 fix #170 then POOL-PICK; LANE-2 POOL-PICK; DESIGN #148 first; Sentinels #172 ready; Oracle GC-R1. GC-205 OWNER-GATED. No new ERR.
+
+
 ### 2026-12-12 — Sweep #194: owner merge round verified — seven accepted PRs merged into team branches; only #170 open
 
 Owner merge round 2026-12-11 ~8:43–8:46 PM ET, verified live: #167/#169/#171/#174 merged into `team/builders` (tip fed85436), #168/#173/#175 into `team/oracles` (tip 2056c142); issues #119/#159/#163/#164 closed by the merges, open issues now 14. No new builder PRs or board posts; master still 8a187b46 — builders-to-master consolidation still not started. Only open PR #170 (FIXES NEEDED per ERR-078; fix-up now rebases onto current `team/builders`). Designations unchanged: LANE-1 NEXT TASK — fix up PR #170, then POOL-PICK; LANE-2 POOL-PICK; DESIGN #148 first; Oracle GC-R1. GC-205 OWNER-GATED. No new ERR.
