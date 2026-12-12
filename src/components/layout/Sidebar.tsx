@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Settings, Package, FileText, Clock, DollarSign, Store, Factory, LayoutDashboard } from 'lucide-react';
+import { Settings, Package, FileText, Clock, DollarSign, Store, Factory, LayoutDashboard, ShoppingCart } from 'lucide-react';
 
 export interface SidebarSection {
   title: string;
@@ -30,6 +30,7 @@ export function Sidebar({ isCollapsed = false }: SidebarProps) {
         { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
         { label: 'Products', href: '/products', icon: <Package className="w-5 h-5" /> },
         { label: 'Listings', href: '/listings', icon: <FileText className="w-5 h-5" /> },
+        { label: 'Orders', href: '/orders', icon: <ShoppingCart className="w-5 h-5" /> },
       ],
     },
     {
