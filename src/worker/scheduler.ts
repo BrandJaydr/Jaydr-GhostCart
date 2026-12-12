@@ -60,8 +60,35 @@ export function calculateNextRunAt(scheduleCron: string, currentDate = new Date(
  * @param queryClient Optional DB client or pool wrapper for querying.
  * @returns Array of enqueued job parameters for verification/auditing.
  */
-export async function processScheduledRefreshes(
+/**
+ * Single-flight guard (#165, finding 15). The scheduler ticks on a
+ * fixed interval, so a slow pass could overlap the next tick and
+ * enqueue duplicate refresh jobs. Overlapping callers share the
+ * in-flight pass instead of starting a new one; the guard clears
+ * when the pass resolves or rejects.
+ */
+let inFlightRefreshes: Promise<EnqueuedRefreshJob[]> | null = null;
+
+export function processScheduledRefreshes(
   queryClient: { query: typeof db.query } = db,
+): Promise<EnqueuedRefreshJob[]> {
+  if (inFlightRefreshes) {
+    return inFlightRefreshes;
+  }
+
+  inFlightRefreshes = (async () => {
+    try {
+      return await runScheduledRefreshes(queryClient);
+    } finally {
+      inFlightRefreshes = null;
+    }
+  })();
+
+  return inFlightRefreshes;
+}
+
+async function runScheduledRefreshes(
+  queryClient: { query: typeof db.query },
 ): Promise<EnqueuedRefreshJob[]> {
   const enqueuedJobs: EnqueuedRefreshJob[] = [];
 

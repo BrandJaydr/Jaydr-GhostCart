@@ -167,5 +167,73 @@ describe('GC-301 Scheduled Refresh Scheduler', () => {
       expect(refreshQueue.add).toHaveBeenCalledTimes(2);
       expect(importQueue.add).not.toHaveBeenCalled();
     });
+
+    // #165, finding 15: overlapping ticks must share one pass, and the
+    // guard must clear afterwards (on resolve and on reject).
+    it('is single-flight: overlapping calls share the in-flight pass', async () => {
+      let releaseFirstQuery!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        releaseFirstQuery = resolve;
+      });
+
+      const mockQuery = vi.fn();
+      mockQuery.mockImplementationOnce(async () => {
+        await gate;
+        return {
+          rows: [
+            {
+              id: 'sched-flight',
+              tenant_id: 'tenant-123',
+              product_id: 'prod-1',
+              refresh_type: 'both',
+              schedule: '0 * * * *',
+              enabled: true,
+              last_run_at: null,
+              next_run_at: null,
+            },
+          ],
+          rowCount: 1,
+        };
+      });
+      mockQuery.mockResolvedValue({ rows: [{ id: 'prod-1', supplier_id: 'csv' }], rowCount: 1 });
+
+      const queryClient = { query: mockQuery };
+      const first = processScheduledRefreshes(queryClient);
+      const second = processScheduledRefreshes(queryClient);
+
+      expect(second).toBe(first);
+      releaseFirstQuery();
+
+      const [firstJobs, secondJobs] = await Promise.all([first, second]);
+      expect(firstJobs).toBe(secondJobs);
+      expect(firstJobs).toHaveLength(1);
+      // The due-schedules SELECT ran only once despite two calls.
+      const dueSelects = mockQuery.mock.calls.filter(([sql]) =>
+        String(sql).includes('FROM scheduled_refreshes'),
+      );
+      expect(dueSelects).toHaveLength(1);
+    });
+
+    it('clears the single-flight guard after the pass settles', async () => {
+      const mockQuery = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
+      const queryClient = { query: mockQuery };
+
+      await processScheduledRefreshes(queryClient);
+      const callsAfterFirst = mockQuery.mock.calls.length;
+      await processScheduledRefreshes(queryClient);
+
+      expect(mockQuery.mock.calls.length).toBeGreaterThan(callsAfterFirst);
+    });
+
+    it('clears the single-flight guard after a rejected pass', async () => {
+      const failingQuery = vi.fn().mockRejectedValueOnce(new Error('db down'));
+      const failingClient = { query: failingQuery };
+
+      await expect(processScheduledRefreshes(failingClient)).rejects.toThrow('db down');
+
+      const okQuery = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
+      await expect(processScheduledRefreshes({ query: okQuery })).resolves.toEqual([]);
+      expect(okQuery).toHaveBeenCalled();
+    });
   });
 });
