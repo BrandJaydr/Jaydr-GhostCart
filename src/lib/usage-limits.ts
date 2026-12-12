@@ -55,8 +55,9 @@ export async function checkUsageLimit(
     return { allowed, remaining, resetAt };
   } catch (err) {
     console.error('[usage-limits] checkUsageLimit error:', err);
-    // Fail open - allow if check fails
-    return { allowed: true, remaining: 100, resetAt: new Date() };
+    // Fail closed (#164, finding 11): a DB outage must not silently grant
+    // unlimited usage. Callers see allowed=false with nothing remaining.
+    return { allowed: false, remaining: 0, resetAt: new Date(Date.now() + 3600000) };
   }
 }
 
@@ -75,6 +76,9 @@ export async function incrementUsage(
     );
   } catch (err) {
     console.error('[usage-limits] incrementUsage error:', err);
+    // Do not swallow (#164, finding 11): the caller must know the usage
+    // counter was not incremented, otherwise limits drift unenforced.
+    throw err;
   }
 }
 

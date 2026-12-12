@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   centsToPrice,
+  formatDescription,
   mapProductToEBayListing,
   mapListingDraftToEBayListing,
   validateEBayListing,
@@ -166,6 +167,58 @@ describe('eBay Listing Mapper', () => {
       expect(result.title).toBe('');
       expect(result.startPrice).toBe(0);
       expect(result.currency).toBe('USD');
+    });
+  });
+
+  describe('formatDescription (#163, finding 7)', () => {
+    it('does not leak attribute text when a quoted attribute contains >', () => {
+      const result = formatDescription('<span title="a > b">Hello</span> world');
+
+      expect(result).toBe('<p>Hello world</p>');
+      expect(result).not.toContain('b"');
+    });
+
+    it('handles single-quoted attributes containing >', () => {
+      expect(formatDescription("<span title='x > y'>Text</span>")).toBe('<p>Text</p>');
+    });
+
+    it('removes HTML comments wholesale', () => {
+      expect(formatDescription('Keep <!-- hidden > comment --> this')).toBe('<p>Keep  this</p>');
+    });
+
+    it('wraps each separate bullet run in its own <ul> and preserves intervening text', () => {
+      const input = ['Intro text', '- one', '- two', 'Middle text', '- three', 'Outro'].join('\n');
+      const result = formatDescription(input);
+
+      expect(result).toBe(
+        '<p>Intro text</p><ul><li>one</li><li>two</li></ul><p>Middle text</p><ul><li>three</li></ul><p>Outro</p>',
+      );
+    });
+
+    it('wraps bullet lists in separate paragraphs independently', () => {
+      const input = '- a\n\nMiddle\n\n- b';
+      expect(formatDescription(input)).toBe(
+        '<ul><li>a</li></ul><p>Middle</p><ul><li>b</li></ul>',
+      );
+    });
+
+    it('escapes text after entity decoding, so decoded markup stays inert text', () => {
+      const result = formatDescription('&lt;script&gt;alert(1)&lt;/script&gt; &amp; done');
+
+      expect(result).toBe('<p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; done</p>');
+      expect(result).not.toContain('<script>');
+    });
+
+    it('escapes raw special characters in plain text', () => {
+      expect(formatDescription('Fish & Chips < 5 > 3 "quoted"')).toBe(
+        '<p>Fish &amp; Chips &lt; 5 &gt; 3 &quot;quoted&quot;</p>',
+      );
+    });
+
+    it('keeps double-newline paragraphs as separate <p> blocks', () => {
+      expect(formatDescription('First para\n\nSecond para')).toBe(
+        '<p>First para</p><p>Second para</p>',
+      );
     });
   });
 

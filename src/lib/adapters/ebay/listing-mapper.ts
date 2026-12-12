@@ -128,29 +128,140 @@ function truncateTitle(title: string, maxLength: number): string {
 }
 
 /**
- * Format description for eBay HTML requirements
- * - Sanitize HTML
- * - Add basic formatting
+ * Strip HTML tags with a quote-aware scanner (#163, finding 7).
+ * The old regex /<[^>]*>/ broke on a `>` inside a quoted attribute
+ * value (e.g. title="a > b") and leaked attribute text into the
+ * description. This scanner skips comments wholesale and only ends
+ * a tag at a `>` that is outside any single/double quotes.
+ */
+function stripHtmlToText(html: string): string {
+  let out = '';
+  let i = 0;
+
+  while (i < html.length) {
+    if (html[i] !== '<') {
+      out += html[i];
+      i += 1;
+      continue;
+    }
+
+    if (html.startsWith('<!--', i)) {
+      const commentEnd = html.indexOf('-->', i + 4);
+      i = commentEnd === -1 ? html.length : commentEnd + 3;
+      continue;
+    }
+
+    const next = html[i + 1];
+    if (next && /[A-Za-z/!?]/.test(next)) {
+      let quote: string | null = null;
+      let j = i + 1;
+      while (j < html.length) {
+        const c = html[j];
+        if (quote) {
+          if (c === quote) quote = null;
+        } else if (c === '"' || c === "'") {
+          quote = c;
+        } else if (c === '>') {
+          break;
+        }
+        j += 1;
+      }
+      i = j < html.length ? j + 1 : html.length;
+      continue;
+    }
+
+    // A '<' that does not start a tag is literal text.
+    out += html[i];
+    i += 1;
+  }
+
+  return out;
+}
+
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+};
+
+/** Decode the entities eBay descriptions commonly carry, before escaping. */
+function decodeEntities(text: string): string {
+  return text.replace(/&(#x?[0-9a-fA-F]+|[A-Za-z]+);/g, (match, body: string) => {
+    if (body.startsWith('#')) {
+      const codePoint =
+        body[1] === 'x' || body[1] === 'X'
+          ? parseInt(body.slice(2), 16)
+          : parseInt(body.slice(1), 10);
+      return Number.isFinite(codePoint) ? String.fromCodePoint(codePoint) : match;
+    }
+    return NAMED_ENTITIES[body] ?? match;
+  });
+}
+
+function escapeHtmlText(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Format description for eBay HTML requirements (#163, finding 7)
+ * - Strip existing HTML with a quote-aware scanner (no regex), then
+ *   decode entities and escape the remaining plain text, so the only
+ *   markup in the output is the formatter's own <p>, <ul> and <li>.
+ * - Each run of "- " lines gets its own <ul>; intervening text is
+ *   preserved between runs.
  * - Ensure mobile-friendly
  */
-function formatDescription(description: string): string {
-  // Remove any existing HTML tags
-  const plainText = description.replace(/<[^>]*>/g, '');
+export function formatDescription(description: string): string {
+  const plainText = decodeEntities(stripHtmlToText(description));
 
-  // Basic HTML formatting
-  let formatted = plainText
-    .split('\n\n')
-    .map((paragraph) => `<p>${paragraph.trim()}</p>`)
-    .join('');
+  const blocks: string[] = [];
 
-  // Add bullet points for lists
-  formatted = formatted.replace(
-    /^- (.+)$/gm,
-    '<li>$1</li>',
-  );
-  formatted = formatted.replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>');
+  for (const paragraph of plainText.split(/\n\s*\n/)) {
+    const lines = paragraph.split('\n');
+    let textLines: string[] = [];
+    let bulletItems: string[] = [];
 
-  return formatted;
+    const flushText = () => {
+      const text = textLines.map((line) => line.trim()).filter(Boolean).join('\n');
+      if (text) {
+        blocks.push(`<p>${escapeHtmlText(text)}</p>`);
+      }
+      textLines = [];
+    };
+
+    const flushBullets = () => {
+      if (bulletItems.length > 0) {
+        const items = bulletItems
+          .map((item) => `<li>${escapeHtmlText(item)}</li>`)
+          .join('');
+        blocks.push(`<ul>${items}</ul>`);
+        bulletItems = [];
+      }
+    };
+
+    for (const line of lines) {
+      const bullet = line.match(/^\s*-\s+(.*)$/);
+      if (bullet) {
+        flushText();
+        bulletItems.push(bullet[1].trim());
+      } else {
+        flushBullets();
+        textLines.push(line);
+      }
+    }
+    flushText();
+    flushBullets();
+  }
+
+  return blocks.join('');
 }
 
 /**

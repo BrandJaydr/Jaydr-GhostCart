@@ -112,10 +112,70 @@ describe('GC-302 Listing Submission Worker Processor & Queue Contract', () => {
           listingType: 'FixedPriceItem',
           duration: 'GTC',
         }),
+        undefined,
       );
 
       // Verify update in withTenant block
       expect(withTenant).toHaveBeenCalledWith(enqueuedJobPayload.tenantId, expect.any(Function));
+    });
+
+    it('passes the tenant marketplace/policy IDs from marketplace_connections to addListing (#164)', async () => {
+      const payload = {
+        listingId: '33333333-3333-3333-3333-333333333333',
+        tenantId: '00000000-0000-0000-0000-000000000001',
+        idempotencyKey: 'submit_tenant-settings',
+        marketplace: 'ebay',
+        category: '1234',
+        condition: 'New',
+        listingType: 'FixedPriceItem',
+        duration: 'GTC',
+      };
+      const mockJob = { id: 'job-164', data: payload } as unknown as Job;
+
+      const dbMock = db as unknown as { query: ReturnType<typeof vi.fn> };
+      // 1) listing lookup
+      dbMock.query.mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [
+          {
+            id: payload.listingId,
+            title: 'Tenant Settings Item',
+            description: 'Desc',
+            list_price_cents: 1000,
+            currency: 'USD',
+            image_urls: ['https://example.com/tenant-item.jpg'],
+          },
+        ],
+      });
+      // 2) marketplace_connections lookup inside withTenant
+      dbMock.query.mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [
+          {
+            marketplace_id: 'EBAY_GB',
+            fulfillment_policy_id: 'ful-uk',
+            payment_policy_id: 'pay-uk',
+            return_policy_id: 'ret-uk',
+          },
+        ],
+      });
+      mockAddListing.mockResolvedValueOnce({ itemId: 'ebay-164', viewItemURL: 'https://ebay.co.uk/itm/164' });
+
+      await processListingSubmitJob(mockJob);
+
+      expect(db.query).toHaveBeenCalledWith(
+        expect.stringContaining('FROM marketplace_connections'),
+        [payload.tenantId],
+      );
+      expect(mockAddListing).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Tenant Settings Item' }),
+        {
+          marketplaceId: 'EBAY_GB',
+          fulfillmentPolicyId: 'ful-uk',
+          paymentPolicyId: 'pay-uk',
+          returnPolicyId: 'ret-uk',
+        },
+      );
     });
 
     it('throws error if marketplace is unsupported', async () => {
@@ -321,6 +381,7 @@ describe('GC-302 Listing Submission Worker Processor & Queue Contract', () => {
           title: 'Sample Product for Real Queue Pickup',
           startPrice: 49.99,
         }),
+        undefined,
       );
     });
   });

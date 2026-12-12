@@ -3,7 +3,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { calculateNextRunAt, processScheduledRefreshes } from '../../worker/scheduler.js';
+import {
+  buildRefreshIdempotencyKey,
+  calculateNextRunAt,
+  processScheduledRefreshes,
+} from '../../worker/scheduler.js';
 import { refreshQueue, importQueue } from '../../lib/queue/index.js';
 
 vi.mock('../../lib/queue/index.js', () => ({
@@ -31,6 +35,23 @@ describe('GC-301 Scheduled Refresh Scheduler', () => {
     it('returns null for an invalid cron expression', () => {
       const nextRun = calculateNextRunAt('invalid-cron');
       expect(nextRun).toBeNull();
+    });
+  });
+
+  describe('buildRefreshIdempotencyKey (#164, finding 8)', () => {
+    it('is minute-granular so same-hour ticks for a product do not collide', () => {
+      const a = buildRefreshIdempotencyKey('sched-1', 'prod-1', new Date('2026-12-09T10:15:30Z'));
+      const b = buildRefreshIdempotencyKey('sched-1', 'prod-1', new Date('2026-12-09T10:16:05Z'));
+      expect(a).toBe('refresh:sched-1:prod-1:2026-12-09T10:15');
+      expect(b).toBe('refresh:sched-1:prod-1:2026-12-09T10:16');
+      expect(a).not.toBe(b);
+    });
+
+    it('differs per product within the same minute', () => {
+      const at = new Date('2026-12-09T10:15:00Z');
+      expect(buildRefreshIdempotencyKey('sched-1', 'prod-1', at)).not.toBe(
+        buildRefreshIdempotencyKey('sched-1', 'prod-2', at),
+      );
     });
   });
 

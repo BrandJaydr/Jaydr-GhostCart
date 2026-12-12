@@ -17,25 +17,77 @@ const { Pool } = pg;
  * @agent:atlas Use `db` pool in API route handlers for all database queries
  */
 
-const isDev = process.env.NODE_ENV === 'development';
-const isBuild =
-  process.env.CI === 'true' || process.env.NEXT_PHASE === 'phase-production-build';
+/**
+ * The pool is created lazily on first actual use. Importing this module must
+ * never throw: API routes, the worker, and test files all import it, and a
+ * missing DATABASE_URL used to crash the whole import chain at module load
+ * (build phases and serverless cold starts included) before anything could
+ * run (#159). The configuration error is raised where it is actionable —
+ * the first attempt to query or connect.
+ */
+const DATABASE_URL_ERROR =
+  'DATABASE_URL environment variable is required to use the database. Set DATABASE_URL before starting the API server or the worker.';
 
-if (!process.env.DATABASE_URL && !isDev && !isBuild) {
-  throw new Error('DATABASE_URL environment variable is required');
+function requireDatabaseUrl(): string {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    throw new Error(DATABASE_URL_ERROR);
+  }
+  return url;
 }
 
-const connectionString =
-  process.env.DATABASE_URL || 'postgresql://localhost:5432/ghostcart';
+type PoolInstance = InstanceType<typeof Pool>;
 
-/** Shared PostgreSQL connection pool */
-export const db = new Pool({
-  connectionString,
-  // TODO: @agent:archivist Tune pool size: max = (web_concurrency + worker_concurrency) * 2
-  max: 10,
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 5_000,
-});
+let poolInstance: PoolInstance | undefined;
+
+/** Shared PostgreSQL connection pool, created on first use. */
+function createPool(): PoolInstance {
+  if (!poolInstance) {
+    poolInstance = new Pool({
+      connectionString: requireDatabaseUrl(),
+      // TODO: @agent:archivist Tune pool size: max = (web_concurrency + worker_concurrency) * 2
+      max: 10,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 5_000,
+    });
+  }
+  return poolInstance;
+}
+
+/**
+ * Expose the pool through a proxy so the factory runs on first property
+ * access, not at module load. Methods are bound to the real pool because
+ * pg relies on `this` being the client it created.
+ */
+function lazyPool(): PoolInstance {
+  const resolve = (): PoolInstance => createPool();
+
+  return new Proxy({} as PoolInstance, {
+    get(_target, prop) {
+      const real = resolve();
+      const value = Reflect.get(real, prop) as unknown;
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(real)
+        : value;
+    },
+    set(_target, prop, value) {
+      return Reflect.set(resolve(), prop, value);
+    },
+    has(_target, prop) {
+      return Reflect.has(resolve(), prop);
+    },
+    ownKeys() {
+      return Reflect.ownKeys(resolve());
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      const descriptor = Reflect.getOwnPropertyDescriptor(resolve(), prop);
+      return descriptor ? { ...descriptor, configurable: true } : descriptor;
+    },
+  });
+}
+
+/** Shared PostgreSQL connection pool (lazy — see DATABASE_URL_ERROR above) */
+export const db: PoolInstance = lazyPool();
 
 /**
  * Well-known seeded dev tenant UUID (migration 0003).
@@ -90,8 +142,16 @@ export async function withTenant<T>(
   }
 }
 
-/** Graceful shutdown — drain pool on process exit */
+/**
+ * Graceful shutdown — drain pool on process exit. Only touches the pool if
+ * one was actually created; going through the proxy here would create a
+ * pool (and demand DATABASE_URL) just to close it.
+ */
 process.on('SIGTERM', () => {
-  db.end().catch((err: Error) => console.error('Error closing DB pool:', err));
+  if (poolInstance) {
+    poolInstance
+      .end()
+      .catch((err: Error) => console.error('Error closing DB pool:', err));
+  }
 });
 

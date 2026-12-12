@@ -14,6 +14,24 @@ export interface eBayConfig {
   devId: string;
   ruName: string;
   environment: 'sandbox' | 'production';
+  /** Per-tenant offer settings (#164, finding 12). Fall back to the
+   *  historical single-marketplace defaults when unset. */
+  marketplaceId?: string;
+  fulfillmentPolicyId?: string;
+  paymentPolicyId?: string;
+  returnPolicyId?: string;
+}
+
+/**
+ * Per-tenant listing policies / marketplace for one offer. Resolved by
+ * the caller from the tenant's `marketplace_connections` row; values
+ * here win over the client config, which wins over the defaults.
+ */
+export interface EBayOfferSettings {
+  marketplaceId?: string | null;
+  fulfillmentPolicyId?: string | null;
+  paymentPolicyId?: string | null;
+  returnPolicyId?: string | null;
 }
 
 export interface OAuthToken {
@@ -192,7 +210,10 @@ export class eBayClient {
   /**
    * Submit a listing to eBay
    */
-  async addListing(item: ListingItem): Promise<eBayListingResponse> {
+  async addListing(
+    item: ListingItem,
+    offerSettings?: EBayOfferSettings,
+  ): Promise<eBayListingResponse> {
     const accessToken = await this.getAccessToken();
     const apiUrl = `${this.baseUrl}/sell/inventory/v1/inventory_item`;
 
@@ -235,9 +256,13 @@ export class eBayClient {
 
     // Then create offer
     const offerUrl = `${this.baseUrl}/sell/inventory/v1/offer`;
+    // Per-tenant settings (#164, finding 12): explicit offer settings win,
+    // then client config, then the historical defaults.
+    const pick = (value: string | null | undefined, fallback: string) =>
+      value && value.length > 0 ? value : fallback;
     const offer = {
       sku,
-      marketplaceId: this.config.environment === 'sandbox' ? 'EBAY_US' : 'EBAY_US',
+      marketplaceId: pick(offerSettings?.marketplaceId, pick(this.config.marketplaceId, 'EBAY_US')),
       format: 'FIXED_PRICE',
       availableQuantity: item.quantity,
       price: {
@@ -245,9 +270,18 @@ export class eBayClient {
         currency: item.currency,
       },
       listingPolicies: {
-        fulfillmentPolicyId: 'default',
-        paymentPolicyId: 'default',
-        returnPolicyId: 'default',
+        fulfillmentPolicyId: pick(
+          offerSettings?.fulfillmentPolicyId,
+          pick(this.config.fulfillmentPolicyId, 'default'),
+        ),
+        paymentPolicyId: pick(
+          offerSettings?.paymentPolicyId,
+          pick(this.config.paymentPolicyId, 'default'),
+        ),
+        returnPolicyId: pick(
+          offerSettings?.returnPolicyId,
+          pick(this.config.returnPolicyId, 'default'),
+        ),
       },
     };
 
@@ -344,6 +378,10 @@ export function getEBayClient(): eBayClient {
       devId: process.env.EBAY_DEV_ID || '',
       ruName: process.env.EBAY_RU_NAME || '',
       environment: (process.env.EBAY_ENVIRONMENT as 'sandbox' | 'production') || 'sandbox',
+      marketplaceId: process.env.EBAY_MARKETPLACE_ID || undefined,
+      fulfillmentPolicyId: process.env.EBAY_FULFILLMENT_POLICY_ID || undefined,
+      paymentPolicyId: process.env.EBAY_PAYMENT_POLICY_ID || undefined,
+      returnPolicyId: process.env.EBAY_RETURN_POLICY_ID || undefined,
     };
 
     if (!config.appId || !config.certId || !config.devId || !config.ruName) {
