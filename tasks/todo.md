@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-12 — Sweep #197: PR #182 GC-206 slice 1 code accepted, not done; draft PR #181 accepted as draft
+
+PR #182 (Tony, #180) reviewed on actual files: Fulfillment paid-order fetch, PAID filtering, idempotent upsert, tenant RLS, session-tenant route, Sync now; claim ratified. Not done: live owner-order verification + screenshot outstanding, migration 0018 unapplied live, orders UI is a plain table vs owner graphical-card direction (ERR-081). LANE-1 NEXT TASK: cards + live-acceptance prep; slice 2 sequenced after. Draft PR #181 (Oracle status map) accurate vs ade461a, refresh for PR #182 before merge. PR #170 unchanged. No checkbox flips.
+
 ### 2026-12-12 — Sweep #195: consolidation landed on master (#176–#179); only #170 open
 
 All four team branches merged to master 2026-12-12 ~4:09–4:18 AM ET (builders #176, sentinels #177, oracles #178, design #179; master head 419af5be), each merge recording consolidated-tree gates green (231 passed / 29 skipped / 0 failed, tsc/lint/build clean). Board/todo on master matched sweep #194's copies byte-for-byte before this update. Open issues 13; only open PR #170 (FIXES NEEDED per ERR-078, fix-up rebases onto master). #158/#160/#161/#162 still open+ready though fixed on master (ERR-076) — direct-turn closure flagged. GC-206 unblocked, awaiting Cruze's approval to post. Designations: LANE-1 fix #170 then POOL-PICK; LANE-2 POOL-PICK; DESIGN #148 first; Sentinels #172 ready; Oracle GC-R1. GC-205 OWNER-GATED. No new ERR.
