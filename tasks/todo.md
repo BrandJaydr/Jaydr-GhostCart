@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-13 — Sweep #200: PR #182 reopened with graphical order cards (fixes needed, ERR-083); PR #183 Oracle pass accepted as record (ERR-084)
+
+Tony/LANE-1 reopened PR #182 (head 57b2dac) with graphical order cards per owner direction — Lead-verified gates 266 passed / 29 skipped, tsc/lint clean. Two deadline defects must fix before merge: past ship-by reading "Ship today" (ceil rounding) and sort by rounded days instead of actual deadline. Oracle PR #183 accepted as a record; its master finding (numeric-entity RangeError in listing-mapper, ERR-084) queued behind slice 1. Slice 1 live gate still owed (migration 0018 + owner's Dec 11 order in-app).
+
 ### 2026-12-13 — Sweep #198: PR #182 + PR #170 closed unmerged (no reason recorded, ERR-082); slice 1 not landed
 
 Both PRs closed 2026-12-12 ~9:01 PM ET, neither merged; team/builders == master aa36b82; branches preserved at reviewed heads (tony-180 efc56a13, tony-165 9ea2bede); only draft PR #181 remains open. #180 still open/ready: LANE-1 NEXT TASK graphical cards + branch refresh + reopen PR, live gate outstanding; #165 parked under freeze. No checkbox flips.
