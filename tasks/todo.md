@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-13 — Sweep #198: PR #182 + PR #170 closed unmerged (no reason recorded, ERR-082); slice 1 not landed
+
+Both PRs closed 2026-12-12 ~9:01 PM ET, neither merged; team/builders == master aa36b82; branches preserved at reviewed heads (tony-180 efc56a13, tony-165 9ea2bede); only draft PR #181 remains open. #180 still open/ready: LANE-1 NEXT TASK graphical cards + branch refresh + reopen PR, live gate outstanding; #165 parked under freeze. No checkbox flips.
+
 ### 2026-12-12 — Sweep #197: PR #182 GC-206 slice 1 code accepted, not done; draft PR #181 accepted as draft
 
 PR #182 (Tony, #180) reviewed on actual files: Fulfillment paid-order fetch, PAID filtering, idempotent upsert, tenant RLS, session-tenant route, Sync now; claim ratified. Not done: live owner-order verification + screenshot outstanding, migration 0018 unapplied live, orders UI is a plain table vs owner graphical-card direction (ERR-081). LANE-1 NEXT TASK: cards + live-acceptance prep; slice 2 sequenced after. Draft PR #181 (Oracle status map) accurate vs ade461a, refresh for PR #182 before merge. PR #170 unchanged. No checkbox flips.
