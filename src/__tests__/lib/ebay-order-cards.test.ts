@@ -47,6 +47,13 @@ describe('getOrderCardStatus', () => {
     expect(status.shipByDays).toBe(-2);
   });
 
+  it('reads a ship-by 1 hour in the past as overdue, never "Ship today" (ERR-083)', () => {
+    const status = getOrderCardStatus(order({ shipByAt: '2026-12-13T11:00:00.000Z' }), NOW);
+    expect(status.urgency).toBe('overdue');
+    expect(status.urgencyLabel).toBe('Overdue by 1 day');
+    expect(status.shipByDays).toBe(-1);
+  });
+
   it('flags ship-by within two days as due soon, and today as ship today', () => {
     expect(getOrderCardStatus(order({ shipByAt: '2026-12-15T12:00:00.000Z' }), NOW).urgency).toBe(
       'due-soon',
@@ -153,6 +160,20 @@ describe('countNeedsAttention / sortOrdersForCards', () => {
       'NODATE',
       'SHIPPED',
     ]);
+  });
+
+  it('sorts same-day deadlines by actual time, not rounded days (ERR-083)', () => {
+    const orders = [
+      order({ orderId: 'LATER-SAME-DAY', shipByAt: '2026-12-14T11:00:00.000Z' }),
+      order({ orderId: 'EARLIER-SAME-DAY', shipByAt: '2026-12-13T13:00:00.000Z' }),
+      order({ orderId: 'PAST-1H', shipByAt: '2026-12-13T11:00:00.000Z' }),
+    ];
+    expect(sortOrdersForCards(orders, NOW).map((o) => o.orderId)).toEqual([
+      'PAST-1H',
+      'EARLIER-SAME-DAY',
+      'LATER-SAME-DAY',
+    ]);
+    expect(countNeedsAttention(orders, NOW)).toBe(3);
   });
 });
 

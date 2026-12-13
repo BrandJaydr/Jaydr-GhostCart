@@ -72,9 +72,17 @@ function parseDate(value: string | null): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** Whole days from `now` to `target`, negative when target is in the past. */
+/**
+ * Whole days from `now` to `target`, negative when target is in the past.
+ * Magnitude rounds up in both directions, so any past deadline is at
+ * least 1 day overdue (never 0, which would read as "Ship today").
+ */
 export function wholeDaysUntil(target: Date, now: Date): number {
-  return Math.ceil((target.getTime() - now.getTime()) / 86_400_000);
+  const diffMs = target.getTime() - now.getTime();
+  if (diffMs === 0) {
+    return 0;
+  }
+  return Math.sign(diffMs) * Math.ceil(Math.abs(diffMs) / 86_400_000);
 }
 
 const FULFILLMENT_LABELS: Record<string, string> = {
@@ -105,9 +113,11 @@ export function getOrderCardStatus(order: OrderCardOrder, now: Date = new Date()
   } else if (shipByDays === null) {
     urgency = 'unknown';
     urgencyLabel = 'No ship-by date';
-  } else if (shipByDays < 0) {
+  } else if (shipBy && shipBy.getTime() < now.getTime()) {
+    // Any past deadline is overdue, even by an hour (ERR-083).
+    const overdueDays = Math.max(1, Math.abs(shipByDays ?? 1));
     urgency = 'overdue';
-    urgencyLabel = shipByDays === -1 ? 'Overdue by 1 day' : `Overdue by ${Math.abs(shipByDays)} days`;
+    urgencyLabel = overdueDays === 1 ? 'Overdue by 1 day' : `Overdue by ${overdueDays} days`;
   } else if (shipByDays <= DUE_SOON_DAYS) {
     urgency = 'due-soon';
     urgencyLabel =
@@ -206,14 +216,17 @@ export function countNeedsAttention(orders: OrderCardOrder[], now: Date = new Da
 }
 
 function cardSortKey(order: OrderCardOrder, now: Date): [number, number] {
-  const { isShipped, shipByDays } = getOrderCardStatus(order, now);
+  const { isShipped } = getOrderCardStatus(order, now);
   if (isShipped) {
     return [2, 0];
   }
-  if (shipByDays === null) {
+  const shipBy = parseDate(order.shipByAt);
+  if (!shipBy) {
     return [1, 0];
   }
-  return [0, shipByDays];
+  // Sort by the actual deadline timestamp, not rounded days, so two
+  // orders due the same day still order by who is due sooner (ERR-083).
+  return [0, shipBy.getTime()];
 }
 
 /**
