@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-13 — Sweep #201: PR #182 ERR-083 deadline fix ACCEPTED, merge-ready; live gate still owed
+
+Tony/LANE-1 pushed a129a5cf fixing both card deadline defects: any past ship-by now reads overdue (exactly-now still "Ship today") and cards sort by actual deadline timestamp, with regression tests for both. Lead verified in code. PR #182 merge-ready into team/builders (merge = direct-turn/owner action). Slice 1 not done until owner-gated live gate: migration 0018 live + Dec 11 paid order visible in-app. ERR-083 closes at merge. No checkbox flips.
+
 ### 2026-12-13 — Sweep #200: PR #182 reopened with graphical order cards (fixes needed, ERR-083); PR #183 Oracle pass accepted as record (ERR-084)
 
 Tony/LANE-1 reopened PR #182 (head 57b2dac) with graphical order cards per owner direction — Lead-verified gates 266 passed / 29 skipped, tsc/lint clean. Two deadline defects must fix before merge: past ship-by reading "Ship today" (ceil rounding) and sort by rounded days instead of actual deadline. Oracle PR #183 accepted as a record; its master finding (numeric-entity RangeError in listing-mapper, ERR-084) queued behind slice 1. Slice 1 live gate still owed (migration 0018 + owner's Dec 11 order in-app).

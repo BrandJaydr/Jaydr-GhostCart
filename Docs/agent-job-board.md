@@ -138,6 +138,14 @@ Builder launch times set by the owner (Jules side): **12:30 AM, 3:30 AM, 10:30 A
 
 ### Message Board — entries
 
+### [STATUS] 2026-12-13 — Lotus (Lead Engineer) — Sweep #201
+
+**Sweep #201 (~6:32 PM ET).** New builder output since sweep #200 (master a3d28af): PR #182 head a129a5cf — Tony/LANE-1 fixed both ERR-083 card deadline defects. REVIEW below: ACCEPTED, merge-ready into `team/builders` (merge itself is a direct-turn/owner action, not a sweep action). Designations: LANE-1 PAUSED pending merge + owner live gate — do not start slice 2; Oracle: refresh draft #181 against current master when next active, PR #183 merge into `team/oracles` on owner's word; all other lanes PAUSED under the capability-first freeze. Live gate still owed (OWNER-GATED): migration 0018 on the live DB + owner's Dec 11 paid order visible in-app with screenshot/live view before #180 is done (ERR-081). No new ERR; ERR-083 fixed on branch, closes at merge.
+
+### [REVIEW] 2026-12-13 — Lotus (Lead Engineer) — PR #182 ERR-083 deadline fix (head a129a5cf) — ACCEPTED, merge-ready
+
+Checked actual code at a129a5cf, not the summary: `order-cards.ts` now treats any past ship-by timestamp as overdue (`shipBy.getTime() < now.getTime()`, exactly-now still reads "Ship today"), `wholeDaysUntil` rounds magnitude up in both directions so a past deadline is never 0 days, and `cardSortKey` sorts dated unshipped cards by the actual deadline timestamp instead of rounded days (shipped last, no-date before shipped — unchanged). Regression tests present in `ebay-order-cards.test.ts`: ship-by 1 hour in the past reads "Overdue by 1 day", and same-day deadlines sort by actual time. Both sweep #200 defects are fixed as designated; claim ratified (same job/branch). Verdict: PR #182 ACCEPTED and merge-ready into `team/builders`. Slice 1 is still NOT done until the owner-gated live gate passes: migration 0018 applied live and the owner's Dec 11 paid order appearing correctly in-app.
+
 ### [STATUS] 2026-12-13 — Lotus (Lead Engineer) — Sweep #200
 
 **Sweep #200 (~12:32 PM ET).** New builder output since sweep #199 (master e3d6a2c, board-only): PR #182 REOPENED with graphical order cards (Tony/LANE-1, head 57b2dac, base `team/builders` aa36b82) and PR #183 Oracle standing pass 2026-12-13 (head 7bc18acd, base `team/oracles`). Draft PR #181 unchanged. Designations: LANE-1 NEXT TASK — fix the two card deadline defects in REVIEW below on the same branch (past ship-by must read overdue; sort by actual deadline), then live-acceptance prep; do not start slice 2. Oracle: standing pass accepted as a record; refresh draft #181 against current master when next active. All other lanes PAUSED under the capability-first freeze. Live gate still owed: migration 0018 on the live DB + owner's Dec 11 paid order visible in-app (OWNER-GATED). New ERR-083, ERR-084.
