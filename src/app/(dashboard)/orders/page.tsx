@@ -1,6 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { OrderCard } from '@/components/orders/OrderCard';
+import { countNeedsAttention, sortOrdersForCards, sumOrderTotals } from '@/lib/ebay/order-cards';
 
 interface StoredLineItem {
   title: string | null;
@@ -35,15 +38,8 @@ interface SyncResponse {
   error?: string;
 }
 
-function formatDate(value: string | null): string {
-  if (!value) {
-    return '—';
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
-}
-
 export default function OrdersPage() {
+  const [now] = useState(() => new Date());
   const [orders, setOrders] = useState<StoredOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -95,8 +91,12 @@ export default function OrdersPage() {
     }
   }, [load]);
 
+  const sortedOrders = useMemo(() => sortOrdersForCards(orders, now), [orders, now]);
+  const totals = useMemo(() => sumOrderTotals(orders), [orders]);
+  const needsAttention = useMemo(() => countNeedsAttention(orders, now), [orders, now]);
+
   return (
-    <main aria-label="eBay paid orders" className="p-6">
+    <main aria-label="eBay paid orders" className="p-4 sm:p-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">eBay paid orders</h1>
         <button
@@ -119,43 +119,40 @@ export default function OrdersPage() {
           No paid orders yet. Connect eBay, then press “Sync now”.
         </p>
       ) : (
-        <div className="mt-6 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b">
-                <th className="py-2 pr-4 font-medium">Order</th>
-                <th className="py-2 pr-4 font-medium">Item</th>
-                <th className="py-2 pr-4 font-medium">Qty</th>
-                <th className="py-2 pr-4 font-medium">Total</th>
-                <th className="py-2 pr-4 font-medium">Paid</th>
-                <th className="py-2 font-medium">Ship by</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((order) => (
-                <tr key={order.orderId} className="border-b last:border-0">
-                  <td className="py-2 pr-4">{order.orderId}</td>
-                  <td className="py-2 pr-4">
-                    {order.lineItems?.length
-                      ? order.lineItems
-                          .map((item) => `${item.title ?? item.sku ?? '—'} ×${item.quantity}`)
-                          .join('; ')
-                      : (order.itemTitle ?? order.itemSku ?? '—')}
-                  </td>
-                  <td className="py-2 pr-4">{order.quantity}</td>
-                  <td className="py-2 pr-4">
-                    {order.totalValue
-                      ? `${order.totalValue}${order.currency ? ` ${order.currency}` : ''}`
-                      : '—'}
-                  </td>
-                  {/* Paid date only — never fall back to placedAt, which is the order-creation date, not the payment date. */}
-                  <td className="py-2 pr-4">{formatDate(order.paidAt)}</td>
-                  <td className="py-2">{formatDate(order.shipByAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div
+            aria-label="Paid orders summary"
+            className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-surface px-4 py-3 text-sm"
+          >
+            <span>
+              <strong>{orders.length}</strong> paid order{orders.length === 1 ? '' : 's'}
+            </span>
+            {totals.byCurrency.length > 0 ? (
+              <span>
+                Total: <strong>{totals.byCurrency.join(' · ')}</strong>
+              </span>
+            ) : null}
+            {totals.missingCurrencyCount > 0 ? (
+              <span>
+                {totals.missingCurrencyCount} order{totals.missingCurrencyCount === 1 ? '' : 's'} without
+                a currency (not totalled)
+              </span>
+            ) : null}
+            {needsAttention > 0 ? (
+              <span className="font-medium text-red-600">
+                {needsAttention} need{needsAttention === 1 ? 's' : ''} shipping attention
+              </span>
+            ) : null}
+          </div>
+
+          {/* Graphical order cards, mobile-first: one column on phones,
+              widening to 2 then 3 columns. Soonest ship-by first. */}
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {sortedOrders.map((order) => (
+              <OrderCard key={order.orderId} order={order} now={now} />
+            ))}
+          </div>
+        </>
       )}
     </main>
   );
