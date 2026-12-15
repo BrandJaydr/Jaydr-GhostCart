@@ -138,3 +138,85 @@ describe('eBayClient.addListing (GC-121-B2)', () => {
     expect(offerBody.listingPolicies.fulfillmentPolicyId).toBe('default');
   });
 });
+
+describe('eBayClient.getPaidOrders (GC-206 slice 1, #180)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('GETs the Fulfillment order endpoint by creation-date window (no PAID fulfillment filter)', async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ orders: [{ orderId: 'o1' }], total: 1 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const client = new eBayClient({
+      appId: 'dummy-app',
+      certId: 'dummy-cert',
+      devId: 'dummy-dev',
+      ruName: 'dummy-ru-name',
+      environment: 'production',
+    });
+    client.setToken({
+      accessToken: 'dummy-access-token',
+      refreshToken: 'dummy-refresh-token',
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      tokenType: 'Bearer',
+    });
+
+    const result = await client.getPaidOrders({
+      from: new Date('2026-09-12T00:00:00.000Z'),
+      to: new Date('2026-12-12T00:00:00.000Z'),
+      limit: 100,
+      offset: 0,
+    });
+
+    expect(result).toEqual({ orders: [{ orderId: 'o1' }], total: 1 });
+    const [url, init] = fetchMock.mock.calls[0];
+    const parsed = new URL(url as string);
+    expect(`${parsed.origin}${parsed.pathname}`).toBe(
+      'https://api.ebay.com/sell/fulfillment/v1/order',
+    );
+    expect(parsed.searchParams.get('filter')).toBe(
+      'creationdate:[2026-09-12T00:00:00.000Z..2026-12-12T00:00:00.000Z]',
+    );
+    expect(parsed.searchParams.get('filter')).not.toContain('orderfulfillmentstatus');
+    expect(parsed.searchParams.get('creationdate')).toBeNull();
+    expect(init?.method).toBe('GET');
+  });
+
+  it('throws on a non-success Fulfillment response', async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      json: async () => ({}),
+      text: async () => 'unauthorized',
+    } as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const client = new eBayClient({
+      appId: 'dummy-app',
+      certId: 'dummy-cert',
+      devId: 'dummy-dev',
+      ruName: 'dummy-ru-name',
+      environment: 'sandbox',
+    });
+    client.setToken({
+      accessToken: 'dummy-access-token',
+      refreshToken: 'dummy-refresh-token',
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      tokenType: 'Bearer',
+    });
+
+    await expect(
+      client.getPaidOrders({
+        from: new Date('2026-09-12T00:00:00.000Z'),
+        to: new Date('2026-12-12T00:00:00.000Z'),
+        limit: 10,
+        offset: 0,
+      }),
+    ).rejects.toThrow('401');
+  });
+});

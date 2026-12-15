@@ -8,6 +8,8 @@
  * @agent:oracle Add tests for OAuth flow and API calls
  */
 
+import { buildPaidOrdersQuery } from './orders';
+
 export interface eBayConfig {
   appId: string;
   certId: string;
@@ -205,6 +207,55 @@ export class eBayClient {
     }
 
     return this.token.accessToken;
+  }
+
+  /**
+   * Current token after any refresh (GC-206 slice 1, #180): lets the
+   * caller persist refreshed tokens back to storage. Null before
+   * setToken/exchange.
+   */
+  peekToken(): OAuthToken | null {
+    return this.token;
+  }
+
+  /**
+   * Fetch one page of orders from the Fulfillment API
+   * (GC-206 slice 1, #180). Read-only: `GET /sell/fulfillment/v1/order`
+   * within a creation-date window. No fulfillment-status filter is sent
+   * (PAID is a payment status, not a fulfillment state); the caller
+   * keeps only `orderPaymentStatus === 'PAID'` orders. The caller pages
+   * with limit/offset until it has `total` orders.
+   */
+  async getPaidOrders(params: {
+    from: Date;
+    to: Date;
+    limit: number;
+    offset: number;
+  }): Promise<{ orders: Record<string, unknown>[]; total: number }> {
+    const accessToken = await this.getAccessToken();
+    const query = buildPaidOrdersQuery(params);
+    const response = await fetch(`${this.baseUrl}/sell/fulfillment/v1/order?${query}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        'Content-Language': 'en-US',
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.text();
+      throw new Error(`Failed to fetch paid orders: ${response.status} ${error}`);
+    }
+
+    const data = (await response.json()) as {
+      orders?: Record<string, unknown>[];
+      total?: number;
+    };
+    return {
+      orders: Array.isArray(data.orders) ? data.orders : [],
+      total: typeof data.total === 'number' ? data.total : 0,
+    };
   }
 
   /**
