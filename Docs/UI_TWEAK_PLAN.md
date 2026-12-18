@@ -1,0 +1,105 @@
+# UI tweak plan (from the design cheat sheet)
+
+Status: proposal (2026-12-18). Source: "Vibecoded App Research" cheat sheet, sections 1–10.
+Each item was checked against the current code. An item is listed only if I think it will
+improve GhostCart. Cheat-sheet items that don't fit are listed at the end, with the reason.
+
+Section references: S1 = De-slop, S2 = UX & animation, S3 = UX laws, S4 = Slop indicators,
+S5 = Unslop, S7 = Practical tips, S8 = UI styles, S10 = Side navigation.
+
+## What already matches (no work needed)
+
+- **Tabular numbers** on prices, stats and counts. Numbers are right-aligned in the variations table (S5 #10).
+- **Two-layer shadow** on islands (`--island-shadow`), not one big drop shadow (S7 #4).
+- **Grays are already tinted blue**: canvas `#eef1f6`, muted text `#5b6b82` (S7 #1).
+- **Visible labels** on form fields. Search boxes use a screen-reader label plus a placeholder, which is the "drop redundant labels" case (S5 #1).
+- **Empty state with a next step** on Products ("Import a product") (S7 #9).
+- **No bouncing or scroll-fade animations**, and reduced-motion is respected globally (S1 #19, S4 #13).
+- **Headlines use `text-balance`** on product titles and the sign-in tagline (S5 #8).
+- **One primary action per screen** on most pages (S1 #10, S3 Von Restorff).
+- **No pulsing status dots or numbered sections** (S4 #8, #9).
+
+## Phase A — De-slop pass (small, low risk)
+
+Mostly CSS and copy. About half a day. No behaviour changes.
+
+| # | Where | Today | Change | Cheat sheet |
+|---|---|---|---|---|
+| A1 | Sign-in brand panel (`AuthFrame.tsx`) | Fake stats "Imported 128 / Approved 96 / Drafts 41" | Remove them. They're made-up numbers on a real product. Show a small, real preview instead (a cropped review-page screenshot) or nothing | S1 #11, #15; S4 made-up stats; S5 show the product |
+| A2 | Sign-in brand panel | Two blurred sky/violet glow blobs | Remove | S1 #3, #4 |
+| A3 | Sign-in tagline | "From supplier catalog to marketplace listing, in one calm workspace." | Say what it does: "Import supplier products, check them, and export eBay-ready listings." "Calm" is the same filler as "quiet" | S1 #7, #8; S4 #7 |
+| A4 | Brand mark, avatar, dashboard chart, pipeline bars, page background | Sky → violet gradients everywhere | One hue (the sky accent). Chart: solid bars, with today's bar darker. Pipeline: solid accent bars. Background: drop the violet glow and keep one faint sky tint, or go flat | S1 #1, #20; S7 #6 |
+| A5 | Sidebar section headers, palette group headers, marketplace name | Tiny ALL-CAPS labels ("WORKFLOW", "COMING NEXT", "PRODUCTS", "EBAY") | Sentence case at normal size: "Workflow", "Coming next", "Products", "eBay" | S1 #16 |
+| A6 | Every widget title, plus every row in "Recent listings" | An icon in a tinted box (`.icon-chip`) | Remove from widget titles; the title text is enough. Remove from list rows. Keep icons only where they tell rows apart (the palette) | S1 #17; S5 #6 |
+| A7 | Dashboard "Pipeline" widget | Uses an arrow as its title icon | Removed with A6. Keep the arrow only on the "Review products →" link, where it means "go there" | S4 #1 |
+| A8 | Toasts | Colored left border stripe (`border-l-4`) | Drop the stripe; the colored icon already shows the type | S4 #10 |
+| A9 | Import page, Demo supplier | Sparkles icon | A neutral icon (e.g. a box or flask). Sparkles reads as "AI" and this isn't AI | S4 #5 |
+
+## Phase B — Forgiving inputs, feedback, hit areas (usability)
+
+About a day. These change behaviour, so each gets a test.
+
+| # | Where | Today | Change | Cheat sheet |
+|---|---|---|---|---|
+| B1 | Import URL field | `type="url"` rejects `a.aliexpress.com/_mKeMeJp` (no `https://`) with a browser error | Accept it and add `https://`. Also trim pasted share text ("Check this out! https://…") down to the link | S2 #18 Postel; S3 #13 |
+| B2 | Cost (review) and price (draft) fields | `type="number"` rejects "$12.40", "12,40", "12.4 USD" | Text input with `inputMode="decimal"`. Parse money leniently and show the clean value when the field loses focus | S2 #18 |
+| B3 | Products, Listings, Dashboard | No `loading.tsx`, so the old page stays on screen with no sign of progress while the server renders | Add island-shaped skeletons (same layout as the page) for each route | S5 #11; S2 #17 |
+| B4 | Review and draft "Save" | A toast appears after the save | The button changes in place: "Saving…" → "Saved ✓" (about 1.5 s), so feedback appears within 100 ms, where the user is looking | S2 #17 Doherty |
+| B5 | Toast close button, theme toggle, mobile search | The toast "×" is a bare 16 px icon. The toggle and search are 40 × 40 px | Hit areas of at least 44 × 44 px (padding, not bigger icons) | S2 #13, #14 |
+| B6 | Dashboard "Recent listings" empty state | Text only, inside a nested box | Add a button ("Review products" or "Open approved products") and drop the nested box | S7 #9; S4 #6 |
+| B7 | Review: Reject sits right next to Approve | They're adjacent in the sticky bar | Move Reject to the left side of the bar (`margin-right: auto` on the group). Reject can be undone, so this is lower priority than a true Delete. Apply the same rule to any future Delete | S7 #2 |
+
+## Phase C — Type and color tokens
+
+About half a day. Global, so it needs before/after screenshots in both themes.
+
+| # | Where | Today | Change | Cheat sheet |
+|---|---|---|---|---|
+| C1 | Font | CSS asks for Inter but never loads it. People without Inter installed get their system font, so the app looks different on Windows, Mac and phones | Load one font through `next/font` so every device matches. Not Inter. Candidates: **Geist** (neutral, made for UIs), **IBM Plex Sans** (more character, great numbers) or **Manrope** (friendlier). Use **Geist Mono / Plex Mono** only for SKUs and IDs | S1 #14; S5 #2, #3 |
+| C2 | Page and card headings | Default line-height on two-line titles (about 1.33) | `leading-tight` (1.2) on headings, with more space above a heading than below | S7 #3; S1 #12 |
+| C3 | Dark mode accent | Bright `#0ea5e9` primary button and `#38bdf8` links glare on the dark canvas (visible on the phone screenshot) | Mute the dark-mode accent (lower saturation, e.g. toward `#7cc4ec`), and keep dark text on the primary button | S7 #8 |
+| C4 | Buttons next to fields | Buttons are full pills (`rounded-full`); fields and islands are `rounded-xl` | Give buttons the same `rounded-xl`, so the search field and its Apply button match. Keep full pills only for status badges | S1 #13; S3 similarity |
+| C5 | Body weight | Mostly 400 already; check the stat labels and list titles | Keep body text at 400 and reserve 600 for titles and numbers, so emphasis still means something | S1 #16 (expansion) |
+
+## Phase D — Motion with a purpose
+
+About half a day. Everything under 200 ms, ease-out, and off under reduced motion.
+
+| # | Where | Change | Cheat sheet |
+|---|---|---|---|
+| D1 | Toasts | Slide and fade in (150 ms) and out (120 ms). Today they appear and disappear instantly | S2 #6, #9 |
+| D2 | Sign-in, wrong password | One short horizontal shake of the form island (about 250 ms) alongside the error text | S2 #10 |
+| D3 | Approve | The status pill crossfades to "Approved" and the sticky bar's message updates in place, so the end of the review feels finished | S2 #8; S3 peak-end |
+| D4 | Command palette | Keep it instant. It's used constantly, so it shouldn't animate | S2 #20 |
+
+## Phase E — Flow and structure
+
+These overlap with feature work, so they're listed for planning rather than as quick tweaks.
+
+| # | Where | Change | Cheat sheet |
+|---|---|---|---|
+| E1 | Sidebar "Coming next" (Jobs, Repricing, Settings) | Three items that do nothing add choices without value. Fold them into one muted "Coming soon" line, or hide them until they ship. Settings comes back with listing defaults | S2 #15 Hick; S3 Occam |
+| E2 | Listing draft | Pre-fill category, condition, policies, handling time and location from workspace defaults (Phase 1 of `EBAY_LISTING_FIELDS_PLAN.md`), so testers don't type the same values every time | S3 Tesler |
+| E3 | Dashboard | A "Pick up where you left off" row: the oldest product still waiting for review and the newest unfinished draft | S3 Zeigarnik, serial position |
+| E4 | After "Save & mark ready" | A clear finish: "Ready for eBay", with the **Export CSV** button as the single primary action | S3 peak-end |
+| E5 | 1024–1279 px wide screens | Optionally collapse the sidebar to an icon rail, so tables get room. Keep the floating island at 1280 px and up, and the bottom dock on phones | S10 #4, #5, #8 |
+
+## Not adopting (and why)
+
+- **"Everything in a card" (S4 #6)**: the floating islands *are* the chosen theme, so they stay. The fix is narrower: stop putting cards inside cards (Phase A6, B6, and the warning boxes inside "Data quality").
+- **Interpuncts (S4 #2)**: in our metadata lines ("AliExpress · 7m ago · 5 images") they separate real data fields, which is a standard and readable pattern. The cheat sheet targets marketing filler such as "macOS · Linux · MIT". Keep them.
+- **Switching style (S8, S8B)**: we've committed to floating islands with frosted bars, which sits between Glassmorphism and Swiss clean. Changing styles would undo work for no gain. The S8 checklist rule still applies: commit to the style and don't mix in others.
+- **Squash and stretch, anticipation, arcs, follow-through, 3D (S2 #1, #2, #5, #7, #11)**: these suit playful or consumer apps. In a data-entry tool they slow people down.
+- **Bigger landing-page CTAs, hero and stat banners (S1 #10b, S6)**: there's no marketing page. If one gets built, revisit S1 and S6.
+- **OTP pattern (S9)**: there's no phone or email code verification today. If two-factor sign-in is added, follow it, including one fixed code length.
+- **Toast side padding (S7 #7)**: toasts already have 16 px on every side, so no change is needed.
+
+## Suggested order and how each phase is checked
+
+1. **Phase A** first: it's the most visible improvement for the least risk.
+2. **Phase B**: it fixes real tester friction (B1 is the AliExpress short link typed without `https://`).
+3. **Phase C**: do the font change (C1) with screenshots before and after.
+4. **Phases D and E**: alongside feature work.
+
+Every phase is checked the same way: type check, lint, unit tests, the 20-step browser flow, and
+screenshots of every page in light, dark and phone sizes, compared before and after.
