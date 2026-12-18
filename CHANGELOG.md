@@ -2,6 +2,37 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-18 — Island UI, working pilot flow, free deploy path (branch `claude/island-ui-deploy`, not yet merged)
+
+**What testers can now do:** sign in → dashboard → import → review → listing draft → CSV export, on a free Vercel + Supabase setup (see `DEPLOY.md`).
+
+Look and feel
+- New "island" design: the sidebar and top bar float as rounded panels, and content sits in widget cards. Light, dark and system themes. On phones, a floating dock replaces the sidebar.
+- New pages: Dashboard (stat widgets, 14-day import chart, pipeline, recent imports and listings), Products, Listings, Sign-up. Sign-in, Import, Review and the listing draft editor were rebuilt.
+- Product images that fail to load show a placeholder instead of a broken-image icon. Toasts no longer cover the top bar.
+
+Sign-in and security
+- Sign-in checks real accounts in the `users` table (hashed passwords, temporary lockout after 10 failures). Sign-out works. Sign-up is invite-code only and stays off unless `SIGNUP_INVITE_CODE` is set. `scripts/create-user.ts` creates or resets accounts.
+- Every page and API now requires a session (new middleware). Admin APIs are limited to `ADMIN_EMAILS`.
+- Removed the remaining hard-coded tenant and user IDs. AI analyze, jobs, margin calculator, product approve, repricing (pause/apply/approve/reject) and the AI cache now use the signed-in user's workspace. Repricing changes are restricted to the caller's own suggestions.
+- Removed four unused cross-workspace dashboard materialized views. Row-level security can't protect them, and any workspace could read them (migration 0022).
+
+Bugs fixed
+- Every import failed on a real database: the code wrote `pending_review`, but the database only allowed `needs_review`/`ready` (migration 0020).
+- Creating a listing draft crashed: it built its own non-UUID ids.
+- Saving review corrections sent data in the wrong shape.
+- A product URL could only exist once across all workspaces, so one workspace's import could overwrite another's (migration 0019).
+- Repricing and the AI cache failed with "permission denied for schema" whenever the app used its restricted database login (migration 0021).
+- The AI cache's database write always failed (it relied on a unique constraint that doesn't exist). Cached AI results are now kept per workspace.
+
+Running it for free
+- `IMPORT_MODE=inline` runs imports inside the request, so no Redis or worker is needed. `DATABASE_SSL` and `DATABASE_POOL_MAX` support hosted Postgres. `DEPLOY.md` has the step-by-step guide. The demo supplier returns realistic sample products.
+
+Cleanup
+- Removed the old `ProductCorrectionForm`/`CorrectionField`, which the review page's inline editor replaced. The basic components the blueprint calls for (Button, Input, StatusBadge, EmptyState, …) stay.
+
+Verified: type check and lint clean, 236 unit tests pass, production build OK, 20-step browser test of the full flow against Postgres 16 with a row-level-security-restricted login.
+
 ## 2026-12-12 — Straighten-up (owner direction)
 
 - Verified the four Pass 1 issues sweep #181 called fixed: #158 and #162 confirmed fixed on master and closed; #160 and #161 found only partly fixed, corrected on the issues and parked with exact remainders (ERR-080).

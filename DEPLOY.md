@@ -31,7 +31,7 @@ Expect about 20 minutes. You need Node 20+, a GitHub account, and the repo pushe
 npm ci
 export DATABASE_SSL=true
 export DATABASE_URL='postgresql://postgres.<project-ref>:<db-password>@aws-0-<region>.pooler.supabase.com:5432/postgres'
-npm run db:migrate          # applies 0001 … 0020
+npm run db:migrate          # applies 0001 … 0022
 ```
 
 ## 3. Create a login role for the app (important for tenant isolation)

@@ -44,8 +44,6 @@ export async function POST(req: NextRequest) {
 
   const analysisRequest = parseResult.data;
 
-  // @agent:forge Replace this with the tenantId resolved from the
-  // authenticated session once next-auth is configured.
   const tenantId = await getAuthenticatedTenantId();
   if (!tenantId) return apiError('Unauthorized', null, 401);
 
@@ -55,7 +53,7 @@ export async function POST(req: NextRequest) {
     const cacheManager = getCacheManager();
 
     // Check cache first
-    const cached = await cacheManager.get<AnalysisResponse>(cacheKey);
+    const cached = await cacheManager.get<AnalysisResponse>(cacheKey, { tenantId });
     if (cached) {
       return apiSuccess({
         ...cached,
@@ -74,6 +72,7 @@ export async function POST(req: NextRequest) {
       l2TTL: 24 * 60 * 60 * 1000, // 24 hours
       l3Permanent: true,
       tags: ['analysis', 'product'],
+      tenantId,
     });
 
     // Store in database for permanent record
@@ -151,7 +150,6 @@ export async function GET(req: NextRequest) {
     return apiError('Invalid productId format', null, 400);
   }
 
-  // @agent:forge Replace with session tenantId
   const tenantId = await getAuthenticatedTenantId();
   if (!tenantId) return apiError('Unauthorized', null, 401);
 

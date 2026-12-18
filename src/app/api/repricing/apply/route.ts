@@ -2,6 +2,9 @@ import type { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api/response';
 import { z } from 'zod';
 import { applySuggestion, approveSuggestion, rejectSuggestion } from '@/lib/repricing/engine';
+import { withTenant } from '@/lib/db/index';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
+import { getAuthenticatedUserId } from '@/lib/auth/session-user';
 
 /**
  * Schema for applying repricing suggestion
@@ -11,42 +14,59 @@ const ApplySuggestionSchema = z.object({
   dryRun: z.boolean().default(false),
 });
 
+const ReviewSuggestionSchema = z.object({
+  suggestionId: z.string().uuid(),
+  action: z.enum(['approve', 'reject']),
+});
+
+async function readJson(req: NextRequest): Promise<{ ok: true; body: unknown } | { ok: false }> {
+  try {
+    return { ok: true, body: await req.json() };
+  } catch {
+    return { ok: false };
+  }
+}
+
 /**
  * POST /api/repricing/apply
- * Apply an approved repricing suggestion
+ * Apply an approved repricing suggestion belonging to the caller's tenant.
  */
 export async function POST(req: NextRequest) {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) {
+    return apiError('Unauthorized', null, 401);
+  }
+
+  const parsedJson = await readJson(req);
+  if (!parsedJson.ok) {
     return apiError('Invalid JSON request body', null, 400);
   }
 
-  const parseResult = ApplySuggestionSchema.safeParse(body);
+  const parseResult = ApplySuggestionSchema.safeParse(parsedJson.body);
   if (!parseResult.success) {
     return apiError('Validation failed', parseResult.error.flatten().fieldErrors, 400);
   }
 
   const { suggestionId, dryRun } = parseResult.data;
 
-  // @agent:forge Replace with session userId
-  const userId = '00000000-0000-0000-0000-000000000001';
-
   try {
     if (dryRun) {
       // Dry run - just approve without applying
-      const approved = await approveSuggestion(suggestionId);
+      const approved = await withTenant(tenantId, (client) =>
+        approveSuggestion(tenantId, suggestionId, client),
+      );
       if (!approved) {
-        return apiError('Failed to approve suggestion', null, 400);
+        return apiError('Suggestion not found or not pending', null, 404);
       }
       return apiSuccess({ suggestionId, dryRun: true, applied: false });
     }
 
-    // Apply the suggestion
-    const applied = await applySuggestion(suggestionId, userId);
+    const userId = await getAuthenticatedUserId();
+    const applied = await withTenant(tenantId, (client) =>
+      applySuggestion(tenantId, suggestionId, userId, client),
+    );
     if (!applied) {
-      return apiError('Failed to apply suggestion', null, 400);
+      return apiError('Suggestion not found or not approved', null, 404);
     }
 
     return apiSuccess({ suggestionId, dryRun: false, applied: true });
@@ -58,38 +78,36 @@ export async function POST(req: NextRequest) {
 
 /**
  * PATCH /api/repricing/apply
- * Approve or reject a suggestion
+ * Approve or reject a pending suggestion belonging to the caller's tenant.
  */
 export async function PATCH(req: NextRequest) {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) {
+    return apiError('Unauthorized', null, 401);
+  }
+
+  const parsedJson = await readJson(req);
+  if (!parsedJson.ok) {
     return apiError('Invalid JSON request body', null, 400);
   }
 
-  const { suggestionId, action } = body as { suggestionId?: string; action?: string };
-
-  if (!suggestionId || !action) {
-    return apiError('Missing suggestionId or action', null, 400);
+  const parseResult = ReviewSuggestionSchema.safeParse(parsedJson.body);
+  if (!parseResult.success) {
+    return apiError('Validation failed', parseResult.error.flatten().fieldErrors, 400);
   }
 
+  const { suggestionId, action } = parseResult.data;
+
   try {
-    if (action === 'approve') {
-      const approved = await approveSuggestion(suggestionId);
-      if (!approved) {
-        return apiError('Failed to approve suggestion', null, 400);
-      }
-      return apiSuccess({ suggestionId, status: 'approved' });
-    } else if (action === 'reject') {
-      const rejected = await rejectSuggestion(suggestionId);
-      if (!rejected) {
-        return apiError('Failed to reject suggestion', null, 400);
-      }
-      return apiSuccess({ suggestionId, status: 'rejected' });
-    } else {
-      return apiError('Invalid action. Use "approve" or "reject"', null, 400);
+    const updated = await withTenant(tenantId, (client) =>
+      action === 'approve'
+        ? approveSuggestion(tenantId, suggestionId, client)
+        : rejectSuggestion(tenantId, suggestionId, client),
+    );
+    if (!updated) {
+      return apiError('Suggestion not found or not pending', null, 404);
     }
+    return apiSuccess({ suggestionId, status: action === 'approve' ? 'approved' : 'rejected' });
   } catch (err) {
     console.error('[api/repricing/apply] PATCH error:', err);
     return apiError('Failed to update suggestion', null, 500);

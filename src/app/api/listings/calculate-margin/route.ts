@@ -37,8 +37,6 @@ export async function POST(req: NextRequest) {
 
   const input = parseResult.data;
 
-  // @agent:forge Replace this with the tenantId resolved from the
-  // authenticated session once next-auth is configured.
   const tenantId = await getAuthenticatedTenantId();
   if (!tenantId) return apiError('Unauthorized', null, 401);
 

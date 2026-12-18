@@ -36,8 +36,6 @@ export async function GET(req: NextRequest) {
   const { page = 1, limit = 50, jobType, status, startDate, endDate } = parseResult.data;
   const offset = (page - 1) * limit;
 
-  // @agent:forge Replace this with the tenantId resolved from the
-  // authenticated session once next-auth is configured.
   const tenantId = await getAuthenticatedTenantId();
   if (!tenantId) return apiError('Unauthorized', null, 401);
 

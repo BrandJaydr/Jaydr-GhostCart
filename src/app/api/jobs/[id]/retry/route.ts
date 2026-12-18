@@ -23,8 +23,6 @@ export async function POST(
     return apiError('Invalid job ID format', null, 400);
   }
 
-  // @agent:forge Replace this with the tenantId resolved from the
-  // authenticated session once next-auth is configured.
   const tenantId = await getAuthenticatedTenantId();
   if (!tenantId) return apiError('Unauthorized', null, 401);
 
