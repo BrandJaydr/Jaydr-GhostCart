@@ -33,13 +33,6 @@ const iconMap: Record<ToastType, React.ReactNode> = {
   info: <Info className="w-5 h-5 text-sky-500" />,
 };
 
-const colorMap: Record<ToastType, string> = {
-  success: 'border-l-4 border-l-emerald-500',
-  error: 'border-l-4 border-l-red-500',
-  warning: 'border-l-4 border-l-amber-500',
-  info: 'border-l-4 border-l-sky-500',
-};
-
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -85,7 +78,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`island flex items-start gap-3 p-4 ${colorMap[toast.type]}`}
+            className="island flex items-start gap-3 p-4"
             role={toast.type === 'error' ? 'alert' : 'status'}
           >
             <div className="flex-shrink-0 mt-0.5">

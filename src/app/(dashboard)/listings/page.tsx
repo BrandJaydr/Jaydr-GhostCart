@@ -4,7 +4,7 @@ import { getServerSession } from 'next-auth/next';
 import { Download, FileText, Package } from 'lucide-react';
 import { authOptions } from '@/lib/auth/config';
 import { withTenant } from '@/lib/db/index';
-import { formatMoney, formatRelative, markupPercent } from '@/lib/format';
+import { formatMoney, formatRelative, marketplaceName, markupPercent } from '@/lib/format';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { ProductThumb } from '@/components/ui/ProductThumb';
 
@@ -76,7 +76,7 @@ export default async function ListingsPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{l.title || 'Untitled listing'}</span>
                       <span className="mt-0.5 block text-xs text-muted-foreground">
-                        <span className="uppercase">{l.marketplace}</span> · updated {formatRelative(l.updated_at)}
+                        <span>{marketplaceName(l.marketplace)}</span> · updated {formatRelative(l.updated_at)}
                       </span>
                     </span>
                     <span className="hidden text-right sm:block">

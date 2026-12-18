@@ -4,16 +4,12 @@ import { getServerSession } from 'next-auth/next';
 import {
   ArrowRight,
   CheckCircle2,
-  Clock,
-  FileText,
-  Package,
-  Percent,
   UploadCloud,
   AlertTriangle,
 } from 'lucide-react';
 import { authOptions } from '@/lib/auth/config';
 import { getDashboardSummary, type DashboardSummary } from '@/lib/dashboard/summary';
-import { formatMoney, formatRelative } from '@/lib/format';
+import { formatMoney, formatRelative, marketplaceName } from '@/lib/format';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { ProductThumb } from '@/components/ui/ProductThumb';
 
@@ -31,20 +27,17 @@ function StatWidget({
   label,
   value,
   hint,
-  icon: Icon,
   href,
 }: {
   label: string;
   value: string;
   hint: string;
-  icon: typeof Package;
   href?: string;
 }) {
   const body = (
     <>
       <div className="flex items-center justify-between">
         <span className="text-sm text-muted-foreground">{label}</span>
-        <span className="icon-chip"><Icon className="h-4 w-4" aria-hidden="true" /></span>
       </div>
       <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
@@ -64,16 +57,17 @@ function ImportsChart({ data }: { data: DashboardSummary['importsByDay'] }) {
     <div className="widget lg:col-span-2">
       <div className="flex items-start justify-between">
         <div>
-          <p className="widget-title"><span className="icon-chip"><UploadCloud className="h-4 w-4" /></span>Imports, last 14 days</p>
+          <p className="widget-title">Imports, last 14 days</p>
           <p className="mt-3 text-3xl font-semibold tabular-nums">{total}</p>
         </div>
         <Link href="/import" className="btn-secondary h-9 px-3 text-xs">New import</Link>
       </div>
       <div className="mt-6 flex h-32 items-end gap-1.5" role="img" aria-label={`${total} imports in the last 14 days`}>
-        {data.map((d) => (
+        {data.map((d, i) => (
           <div key={d.day} className="flex h-full flex-1 flex-col justify-end" title={`${d.day}: ${d.count}`}>
+            {/* One hue: today is solid, earlier days are a lighter tint of the same colour. */}
             <div
-              className={`w-full rounded-md ${d.count > 0 ? 'bg-gradient-to-t from-sky-500 to-violet-400' : 'bg-island-muted'}`}
+              className={`w-full rounded-md ${d.count === 0 ? 'bg-island-muted' : i === data.length - 1 ? 'bg-primary-600 dark:bg-primary-400' : 'bg-primary-300 dark:bg-primary-700'}`}
               style={{ height: `${d.count > 0 ? Math.max(8, (d.count / max) * 100) : 6}%` }}
             />
           </div>
@@ -97,7 +91,7 @@ function PipelineWidget({ s }: { s: DashboardSummary }) {
   const max = Math.max(1, ...steps.map((x) => x.value));
   return (
     <div className="widget">
-      <p className="widget-title"><span className="icon-chip"><ArrowRight className="h-4 w-4" /></span>Pipeline</p>
+      <p className="widget-title">Pipeline</p>
       <ul className="mt-5 space-y-4">
         {steps.map((step) => (
           <li key={step.label}>
@@ -107,7 +101,7 @@ function PipelineWidget({ s }: { s: DashboardSummary }) {
                 <span className="font-semibold tabular-nums">{step.value}</span>
               </div>
               <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-island-muted">
-                <div className="h-full rounded-full bg-gradient-to-r from-sky-500 to-violet-500" style={{ width: `${(step.value / max) * 100}%` }} />
+                <div className="h-full rounded-full bg-primary-600 dark:bg-primary-400" style={{ width: `${(step.value / max) * 100}%` }} />
               </div>
             </Link>
           </li>
@@ -193,14 +187,13 @@ export default async function DashboardPage() {
       {summary && (
         <>
           <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <StatWidget label="Products" value={String(summary.products.total)} hint={`${summary.products.approved} approved`} icon={Package} href="/products" />
-            <StatWidget label="Needs review" value={String(summary.products.pendingReview)} hint="Waiting for approval" icon={Clock} href="/products?status=pending_review" />
-            <StatWidget label="Listing drafts" value={String(summary.listings.total)} hint={`${summary.listings.byState.ready_for_review ?? 0} ready`} icon={FileText} href="/listings" />
+            <StatWidget label="Products" value={String(summary.products.total)} hint={`${summary.products.approved} approved`} href="/products" />
+            <StatWidget label="Needs review" value={String(summary.products.pendingReview)} hint="Waiting for approval" href="/products?status=pending_review" />
+            <StatWidget label="Listing drafts" value={String(summary.listings.total)} hint={`${summary.listings.byState.ready_for_review ?? 0} ready`} href="/listings" />
             <StatWidget
               label="Avg. markup"
               value={summary.averageMarkupPercent === null ? '—' : `${summary.averageMarkupPercent}%`}
               hint={summary.failedJobs7d > 0 ? `${summary.failedJobs7d} failed jobs this week` : 'Over supplier cost'}
-              icon={Percent}
             />
           </section>
 
@@ -212,7 +205,7 @@ export default async function DashboardPage() {
           <section className="grid gap-3 lg:grid-cols-2">
             <div className="widget">
               <div className="flex items-center justify-between">
-                <p className="widget-title"><span className="icon-chip"><Package className="h-4 w-4" /></span>Recent imports</p>
+                <p className="widget-title">Recent imports</p>
                 <Link href="/products" className="text-xs font-medium text-accent hover:underline">View all</Link>
               </div>
               {summary.recentProducts.length === 0 ? (
@@ -225,7 +218,7 @@ export default async function DashboardPage() {
                         <ProductThumb src={p.imageUrl} alt="" size={44} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{p.title}</span>
-                          <span className="block text-xs text-muted-foreground">{formatMoney(p.priceCents, p.currency)} · {formatRelative(p.importedAt)}</span>
+                          <span className="block text-xs text-muted-foreground">{p.priceCents > 0 ? formatMoney(p.priceCents, p.currency) : 'Cost needed'} · {formatRelative(p.importedAt)}</span>
                         </span>
                         <StatusPill status={p.reviewStatus} />
                       </Link>
@@ -237,7 +230,7 @@ export default async function DashboardPage() {
 
             <div className="widget">
               <div className="flex items-center justify-between">
-                <p className="widget-title"><span className="icon-chip"><FileText className="h-4 w-4" /></span>Recent listings</p>
+                <p className="widget-title">Recent listings</p>
                 <Link href="/listings" className="text-xs font-medium text-accent hover:underline">View all</Link>
               </div>
               {summary.recentListings.length === 0 ? (
@@ -250,10 +243,9 @@ export default async function DashboardPage() {
                   {summary.recentListings.map((l) => (
                     <li key={l.id}>
                       <Link href={`/listings/${l.id}/draft`} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-3 hover:bg-island-muted">
-                        <span className="icon-chip"><FileText className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{l.title}</span>
-                          <span className="block text-xs text-muted-foreground">{l.marketplace} · {formatMoney(l.priceCents, l.currency)} · {formatRelative(l.updatedAt)}</span>
+                          <span className="block text-xs text-muted-foreground">{marketplaceName(l.marketplace)} · {formatMoney(l.priceCents, l.currency)} · {formatRelative(l.updatedAt)}</span>
                         </span>
                         <StatusPill status={l.state} />
                       </Link>

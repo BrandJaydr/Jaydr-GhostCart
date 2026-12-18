@@ -9,8 +9,6 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
-  Gauge,
-  Layers,
   ImageOff,
   Loader2,
   Pencil,
@@ -62,6 +60,33 @@ function toDraft(p: Product): Draft {
   };
 }
 
+
+const FIELD_LABELS: Record<string, string> = {
+  title: 'Title',
+  description: 'Description',
+  primary_image_url: 'Photos',
+  supplier_price_cents: 'Cost',
+  availability: 'Availability',
+  variations: 'Variations',
+  currency: 'Currency',
+  identifiers: 'Identifiers',
+};
+
+/** Human label for a confidence field ("supplier_price_cents" → "Cost"). */
+function fieldLabel(field: string): string {
+  const known = FIELD_LABELS[field];
+  if (known) return known;
+  const words = field.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** ["Description", "Cost", "Variations"] → "Description, cost and variations". */
+function joinFields(fields: string[]): string {
+  const [first, ...rest] = fields;
+  const tail = rest.map((f) => f.toLowerCase());
+  if (tail.length === 0) return first ?? '';
+  return `${[first, ...tail.slice(0, -1)].join(', ')} and ${tail[tail.length - 1]}`;
+}
 export function ProductReviewClient({ productId }: { productId: string }) {
   const router = useRouter();
   const toast = useToast();
@@ -191,7 +216,11 @@ export function ProductReviewClient({ productId }: { productId: string }) {
   const overall = confidence.length
     ? Math.round((confidence.reduce((a, c) => a + (c.score ?? 0), 0) / confidence.length) * 100)
     : null;
-  const warnings = confidence.flatMap((c) => (c.warnings ?? []).map((w) => ({ field: c.field, text: w })));
+  // One line per distinct message, listing every field it applies to (no repeated sentences).
+  const warnings = [...confidence
+    .flatMap((c) => (c.warnings ?? []).map((text) => ({ field: fieldLabel(c.field), text })))
+    .reduce((acc, w) => acc.set(w.text, [...(acc.get(w.text) ?? []), w.field]), new Map<string, string[]>())]
+    .map(([text, fields]) => ({ fields: joinFields(fields), text }));
   const variants = product.variants ?? [];
   const optionNames = [...new Set(variants.flatMap((v) => Object.keys(v.options ?? {})))];
   const linkOnlyImport = product.supplierAdapter === 'aliexpress' && confidence.some((c) => c.field === 'variations' && c.score < 0.5);
@@ -249,7 +278,7 @@ export function ProductReviewClient({ productId }: { productId: string }) {
           {/* Details island */}
           <section aria-label="Product details" className="widget">
             <div className="flex items-center justify-between">
-              <p className="widget-title"><span className="icon-chip"><FileText className="h-4 w-4" /></span>Details</p>
+              <p className="widget-title">Details</p>
               {!editing ? (
                 <button type="button" className="btn-ghost h-9 px-3" onClick={() => setEditing(true)}>
                   <Pencil className="h-4 w-4" /> Edit
@@ -326,7 +355,7 @@ export function ProductReviewClient({ productId }: { productId: string }) {
           {/* Data quality island */}
           <section aria-label="Data quality" className="widget">
             <div className="flex items-center justify-between">
-              <p className="widget-title"><span className="icon-chip"><Gauge className="h-4 w-4" /></span>Data quality</p>
+              <p className="widget-title">Data quality</p>
               {overall !== null && <span className="text-sm font-semibold tabular-nums">{overall}%</span>}
             </div>
             <ul className="mt-4 space-y-3">
@@ -335,7 +364,7 @@ export function ProductReviewClient({ productId }: { productId: string }) {
                 return (
                   <li key={c.field}>
                     <div className="flex justify-between text-xs">
-                      <span className="capitalize text-muted-foreground">{c.field.replace(/_/g, ' ')}</span>
+                      <span className="text-muted-foreground">{fieldLabel(c.field)}</span>
                       <span className="tabular-nums">{pct}%</span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-island-muted">
@@ -350,7 +379,7 @@ export function ProductReviewClient({ productId }: { productId: string }) {
                 {warnings.map((w, i) => (
                   <li key={i} className="flex gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span><span className="font-medium capitalize">{w.field}:</span> {w.text}</span>
+                    <span><span className="font-medium">{w.fields}:</span> {w.text}</span>
                   </li>
                 ))}
               </ul>
@@ -362,7 +391,7 @@ export function ProductReviewClient({ productId }: { productId: string }) {
       {/* Variations island */}
       <section aria-label="Variations" className="widget">
         <div className="flex items-center justify-between gap-3">
-          <p className="widget-title"><span className="icon-chip"><Layers className="h-4 w-4" /></span>Variations
+          <p className="widget-title">Variations
             {variants.length > 0 && <span className="font-normal text-muted-foreground">({variants.length})</span>}
           </p>
           {variants.length > 0 && (

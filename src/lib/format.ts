@@ -29,3 +29,11 @@ export function markupPercent(listCents: number | null | undefined, costCents: n
   if (!listCents || !costCents || costCents <= 0) return null;
   return Math.round(((listCents - costCents) / costCents) * 1000) / 10;
 }
+
+const MARKETPLACE_NAMES: Record<string, string> = { ebay: 'eBay', amazon: 'Amazon', etsy: 'Etsy', shopify: 'Shopify' };
+
+/** Display name for a marketplace id ("ebay" → "eBay"). */
+export function marketplaceName(id: string | null | undefined): string {
+  if (!id) return '—';
+  return MARKETPLACE_NAMES[id.toLowerCase()] ?? id.charAt(0).toUpperCase() + id.slice(1);
+}

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { CheckCircle2, FileSpreadsheet, Link2, Loader2, Sparkles, Store, UploadCloud } from 'lucide-react';
+import { CheckCircle2, FlaskConical, FileSpreadsheet, Loader2, Store, UploadCloud } from 'lucide-react';
 
 function suppliers(aliexpressApi: boolean) {
   return [
@@ -12,7 +12,7 @@ function suppliers(aliexpressApi: boolean) {
       name: 'Demo supplier',
       description: 'Sample catalog — any URL works. Best for trying the flow.',
       placeholder: 'https://supplier.example/products/12345',
-      icon: Sparkles,
+      icon: FlaskConical,
     },
     {
       id: 'csv',
@@ -126,7 +126,7 @@ export function ImportForm({ inline, aliexpressApi = false }: { inline: boolean;
     <form onSubmit={submit} className="space-y-3">
       <fieldset className="island p-5 sm:p-6">
         <legend className="sr-only">Supplier</legend>
-        <p className="widget-title mb-4"><span className="icon-chip"><Store className="h-4 w-4" /></span>Choose a supplier</p>
+        <p className="widget-title mb-4">Choose a supplier</p>
         <div className="grid gap-2 sm:grid-cols-3">
           {SUPPLIERS.map((s) => {
             const Icon = s.icon;
@@ -159,7 +159,7 @@ export function ImportForm({ inline, aliexpressApi = false }: { inline: boolean;
       </fieldset>
 
       <div className="island p-5 sm:p-6">
-        <label htmlFor="url" className="widget-title mb-4"><span className="icon-chip"><Link2 className="h-4 w-4" /></span>Product URL</label>
+        <label htmlFor="url" className="widget-title mb-4">Product URL</label>
         <input
           id="url"
           name="url"

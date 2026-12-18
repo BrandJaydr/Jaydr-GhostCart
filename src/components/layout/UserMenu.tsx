@@ -20,7 +20,7 @@ export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-violet-500 text-xs font-semibold text-white"
+      className="inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--island-border)] bg-island-muted text-xs font-semibold text-foreground"
       style={{ width: size, height: size }}
     >
       {initials(name)}

@@ -1,9 +1,9 @@
-/** GhostCart logo mark: a rounded tile with a cart glyph on the brand gradient. */
+/** GhostCart logo mark: a rounded tile with a cart glyph on the brand colour. */
 export function BrandMark({ size = 36 }: { size?: number }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-violet-500 text-white shadow-sm"
+      className="inline-flex shrink-0 items-center justify-center rounded-xl bg-primary-600 text-white shadow-sm"
       style={{ width: size, height: size }}
     >
       <svg width={size * 0.55} height={size * 0.55} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

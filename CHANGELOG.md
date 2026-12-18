@@ -2,6 +2,20 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-18 — De-slop pass (UI plan Phase A, branch `claude/island-ui-pages`, not yet merged)
+
+Cleanup of design habits that make an app look machine-made, following Phase A of `Docs/UI_TWEAK_PLAN.md`. No behaviour changes.
+
+- Sign-in: removed the made-up stats ("Imported 128 / Approved 96 / Drafts 41") and the two blurred glow blobs. The headline and bullet points now say what GhostCart does (paste an AliExpress link, fix the details, export a CSV for eBay).
+- One colour instead of sky-to-purple gradients: the logo, the imports chart (today solid, earlier days lighter), the pipeline bars and the page background. The avatar is now neutral, so the blue buttons are the only bright focus.
+- Labels are sentence case at normal size: "Workflow", "Coming next", palette group names. Marketplaces read "eBay" instead of "EBAY" or "ebay".
+- Removed the icon-in-a-box from every widget title, stat card and recent-listing row. The empty-state illustrations stay.
+- Toasts no longer have a coloured stripe on the left; the icon already shows the type. The Demo supplier uses a flask icon instead of sparkles.
+- Review page: data-quality rows use plain names ("Photos", "Cost" instead of "Primary Image Url", "Supplier Price Cents"). A warning that applies to several fields is shown once ("Description, cost, variations and availability: …") instead of four times.
+- Dashboard recent imports show "Cost needed" instead of $0.00.
+
+Verified: type check and lint clean, 275 unit tests pass, production build OK, the 20-step browser flow and command palette checks pass. Before and after screenshots were compared for sign-in, dashboard (light, dark, phone), import and review.
+
 ## 2026-12-18 — AliExpress link import, command palette, Products page (branch `claude/island-ui-pages`, not yet merged)
 
 **What testers can now do:** paste an AliExpress link, including a short `a.aliexpress.com` share link, and get the product with its photos. With AliExpress API keys, they also get every variation with its price, stock and photo. They can press ⌘K / Ctrl+K anywhere to search and jump.

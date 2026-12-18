@@ -50,7 +50,7 @@ export function Sidebar({ workspaceName }: { workspaceName: string }) {
         </span>
       </Link>
 
-      <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">
         Workflow
       </p>
       <div className="flex flex-col gap-0.5">
@@ -59,7 +59,7 @@ export function Sidebar({ workspaceName }: { workspaceName: string }) {
         ))}
       </div>
 
-      <p className="mt-6 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="mt-6 px-3 pb-1 text-xs font-medium text-muted-foreground">
         Coming next
       </p>
       <div className="flex flex-col gap-0.5">

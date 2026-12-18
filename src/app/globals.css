@@ -59,8 +59,7 @@
 
     /* Island theme — surfaces float as rounded "islands" over a soft canvas. */
     --canvas: #eef1f6;
-    --canvas-glow-1: rgba(14, 165, 233, 0.10);
-    --canvas-glow-2: rgba(139, 92, 246, 0.08);
+    --canvas-glow-1: rgba(14, 165, 233, 0.07);
     --island: #ffffff;
     --island-muted: #f6f8fb;
     --island-border: rgba(15, 23, 42, 0.07);
@@ -115,7 +114,6 @@
   .dark {
     --canvas: #0a0c11;
     --canvas-glow-1: rgba(14, 165, 233, 0.10);
-    --canvas-glow-2: rgba(139, 92, 246, 0.10);
     --island: #13161d;
     --island-muted: #1a1e27;
     --island-border: rgba(255, 255, 255, 0.07);
@@ -144,8 +142,7 @@
     font-family: var(--font-sans);
     background-color: var(--canvas);
     background-image:
-      radial-gradient(60rem 40rem at 0% -10%, var(--canvas-glow-1), transparent 60%),
-      radial-gradient(50rem 36rem at 100% 0%, var(--canvas-glow-2), transparent 60%);
+      radial-gradient(60rem 40rem at 0% -10%, var(--canvas-glow-1), transparent 60%);
     background-attachment: fixed;
     min-height: 100vh;
   }

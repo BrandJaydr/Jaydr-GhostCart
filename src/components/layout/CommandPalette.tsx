@@ -244,7 +244,7 @@ export function CommandPalette() {
           )}
           {groups.map((g) => (
             <li key={g.name} role="presentation">
-              <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.name}</p>
+              <p className="px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground">{g.name}</p>
               <ul role="group" aria-label={g.name}>
                 {g.entries.map(({ item, index }) => {
                   const Icon = item.icon ?? ArrowRight;

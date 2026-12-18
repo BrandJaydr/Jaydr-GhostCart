@@ -6,10 +6,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
-  DollarSign,
   Download,
-  FileText,
-  Image as ImageIcon,
   Loader2,
   Save,
   Trash2,
@@ -17,7 +14,7 @@ import {
 import { StatusPill } from '@/components/ui/StatusPill';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { useToast } from '@/components/layout/ToastProvider';
-import { formatMoney, formatRelative, markupPercent } from '@/lib/format';
+import { formatMoney, formatRelative, marketplaceName, markupPercent } from '@/lib/format';
 
 interface Listing {
   id: string;
@@ -170,7 +167,7 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">Listing draft</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <StatusPill status={listing.state} />
-            <span className="uppercase">{listing.marketplace}</span>
+            <span>{marketplaceName(listing.marketplace)}</span>
             <span>· saved {formatRelative(listing.updatedAt)}</span>
             {product && (
               <span>
@@ -187,7 +184,7 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
       <div className="grid gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
         <div className="space-y-3">
           <section aria-label="Listing content" className="widget">
-            <p className="widget-title"><span className="icon-chip"><FileText className="h-4 w-4" /></span>Content</p>
+            <p className="widget-title">Content</p>
             <div className="mt-4 space-y-4">
               <div>
                 <div className="flex items-baseline justify-between">
@@ -212,7 +209,7 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
           </section>
 
           <section aria-label="Images" className="widget">
-            <p className="widget-title"><span className="icon-chip"><ImageIcon className="h-4 w-4" /></span>Images <span className="font-normal text-muted-foreground">({images.length})</span></p>
+            <p className="widget-title">Images <span className="font-normal text-muted-foreground">({images.length})</span></p>
             {images.length === 0 ? (
               <p className="mt-4 text-sm text-muted-foreground">No images. Marketplaces usually require at least one.</p>
             ) : (
@@ -238,7 +235,7 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
 
         <div className="space-y-3">
           <section aria-label="Pricing" className="widget">
-            <p className="widget-title"><span className="icon-chip"><DollarSign className="h-4 w-4" /></span>Pricing</p>
+            <p className="widget-title">Pricing</p>
             <div className="mt-4">
               <label htmlFor="price" className="field-label">List price ({currency})</label>
               <input

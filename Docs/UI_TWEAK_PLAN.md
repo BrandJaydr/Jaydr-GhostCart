@@ -21,6 +21,8 @@ S5 = Unslop, S7 = Practical tips, S8 = UI styles, S10 = Side navigation.
 
 ## Phase A — De-slop pass (small, low risk)
 
+**Done (2026-12-18).** Also done in this pass: plain field names and grouped warnings in the review page's data-quality widget, and "Cost needed" in the dashboard's recent imports.
+
 Mostly CSS and copy. About half a day. No behaviour changes.
 
 | # | Where | Today | Change | Cheat sheet |
