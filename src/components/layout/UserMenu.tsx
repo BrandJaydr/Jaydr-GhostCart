@@ -52,7 +52,7 @@ export function UserMenu({ user }: { user: ShellUser }) {
     <div className="relative" ref={ref}>
       <button
         type="button"
-        className="flex min-h-[40px] items-center gap-2 rounded-full py-1 pl-1 pr-2 transition-colors hover:bg-island-muted"
+        className="flex min-h-[44px] items-center gap-2 rounded-full py-1 pl-1 pr-2 transition-colors hover:bg-island-muted"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account menu for ${user.name}`}

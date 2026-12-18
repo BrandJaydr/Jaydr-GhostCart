@@ -19,6 +19,7 @@ import type { CanonicalProduct } from '@/lib/types/canonical';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { formatMoneyInput, parseMoney } from '@/lib/input/forgiving';
+import { ReviewSkeleton } from '@/components/ui/LoadingSkeleton';
 import { useToast } from '@/components/layout/ToastProvider';
 import { formatMoney, formatRelative } from '@/lib/format';
 import type { CanonicalVariant } from '@/lib/types/canonical';
@@ -98,6 +99,10 @@ export function ProductReviewClient({ productId }: { productId: string }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState<null | 'save' | 'approved' | 'rejected' | 'listing'>(null);
   const [costError, setCostError] = useState(false);
+  // Brief "Saved" note in the Details header, where the person is looking (no toast).
+  const [justSaved, setJustSaved] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(savedTimer.current), []);
   const costRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -151,9 +156,11 @@ export function ProductReviewClient({ productId }: { productId: string }) {
       toast.error('Couldn’t save your changes', body.error);
       return;
     }
-    toast.success('Changes saved', 'The original supplier values are kept for audit.');
     setEditing(false);
     await load();
+    setJustSaved(true);
+    clearTimeout(savedTimer.current);
+    savedTimer.current = setTimeout(() => setJustSaved(false), 4000);
   };
 
   const setStatus = async (status: 'approved' | 'rejected') => {
@@ -203,17 +210,7 @@ export function ProductReviewClient({ productId }: { productId: string }) {
     );
   }
 
-  if (!product || !draft) {
-    return (
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" aria-busy="true" aria-label="Loading product">
-        <div className="island aspect-square animate-pulse" />
-        <div className="space-y-3">
-          <div className="island h-56 animate-pulse" />
-          <div className="island h-40 animate-pulse" />
-        </div>
-      </div>
-    );
-  }
+  if (!product || !draft) return <ReviewSkeleton />;
 
   const status = product.reviewStatus ?? 'pending_review';
   const images = [product.primaryImageUrl, ...(product.additionalImageUrls ?? [])].filter(Boolean) as string[];
@@ -284,8 +281,15 @@ export function ProductReviewClient({ productId }: { productId: string }) {
           <section aria-label="Product details" className="widget">
             <div className="flex items-center justify-between">
               <p className="widget-title">Details</p>
+              <span role="status" className="ml-auto mr-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                {justSaved && !editing && (
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Saved. The supplier’s original values are kept.
+                  </span>
+                )}
+              </span>
               {!editing ? (
-                <button type="button" className="btn-ghost h-9 px-3" onClick={() => setEditing(true)}>
+                <button type="button" className="btn-ghost h-9 px-3" onClick={() => { setJustSaved(false); setEditing(true); }}>
                   <Pencil className="h-4 w-4" /> Edit
                 </button>
               ) : null}
@@ -344,7 +348,7 @@ export function ProductReviewClient({ productId }: { productId: string }) {
                     <RotateCcw className="h-4 w-4" /> Cancel
                   </button>
                   <button type="button" className="btn-primary" onClick={() => void saveEdits()} disabled={busy === 'save'}>
-                    {busy === 'save' && <Loader2 className="h-4 w-4 animate-spin" />} Save changes
+                    {busy === 'save' ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : 'Save changes'}
                   </button>
                 </div>
               </div>
@@ -472,25 +476,26 @@ export function ProductReviewClient({ productId }: { productId: string }) {
       {/* Decision bar: a floating island that stays in reach. */}
       <section
         aria-label="Review decision"
-        className="island-bar sticky bottom-24 z-20 flex flex-col gap-3 rounded-[1.25rem] p-4 sm:flex-row sm:items-center sm:justify-between lg:bottom-3"
+        className="island-bar sticky bottom-24 z-20 flex flex-col gap-3 rounded-[1.25rem] p-4 sm:flex-row sm:items-center lg:bottom-3"
       >
-        <p className="text-sm">
+        {/* Reject sits at the far left, away from Approve, so a slip of the finger doesn't hit it. */}
+        <p className="text-sm sm:order-2 sm:flex-1">
           {status === 'pending_review' && 'Check the details above, then approve this product to list it.'}
           {status === 'approved' && 'Approved. Create a listing draft to set your price and export it.'}
           {status === 'rejected' && 'Rejected products can’t be listed. You can still approve it if you change your mind.'}
         </p>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2 sm:contents">
           {status !== 'rejected' && status !== 'approved' && (
-            <button type="button" className="btn-danger" onClick={() => void setStatus('rejected')} disabled={busy !== null}>
+            <button type="button" className="btn-danger sm:order-1" onClick={() => void setStatus('rejected')} disabled={busy !== null}>
               {busy === 'rejected' ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />} Reject
             </button>
           )}
           {status !== 'approved' ? (
-            <button type="button" className="btn-primary" onClick={() => void setStatus('approved')} disabled={busy !== null || editing}>
+            <button type="button" className="btn-primary ml-auto sm:order-3" onClick={() => void setStatus('approved')} disabled={busy !== null || editing}>
               {busy === 'approved' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Approve
             </button>
           ) : (
-            <button type="button" className="btn-primary" onClick={() => void createListing()} disabled={busy !== null || editing}>
+            <button type="button" className="btn-primary ml-auto sm:order-3" onClick={() => void createListing()} disabled={busy !== null || editing}>
               {busy === 'listing' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} Create listing draft
             </button>
           )}

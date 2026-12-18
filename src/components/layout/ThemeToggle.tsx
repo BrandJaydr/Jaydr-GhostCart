@@ -62,7 +62,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="btn-ghost h-10 w-10 px-0"
+      className="btn-ghost h-11 w-11 px-0"
       aria-label={label}
       title={label}
       onClick={() => setThemeChoice(next)}

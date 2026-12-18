@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { getServerSession } from 'next-auth/next';
 import {
   ArrowRight,
-  CheckCircle2,
   UploadCloud,
   AlertTriangle,
 } from 'lucide-react';
@@ -113,8 +112,7 @@ function PipelineWidget({ s }: { s: DashboardSummary }) {
 
 function EmptyStart() {
   return (
-    <div className="island relative overflow-hidden p-8 sm:p-10">
-      <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-sky-500/15 blur-3xl" />
+    <div className="island p-8 sm:p-10">
       <p className="text-sm font-medium text-accent">Getting started</p>
       <h2 className="mt-2 max-w-xl text-2xl font-semibold tracking-tight text-balance">
         Import your first product to see the workflow end to end.
@@ -234,9 +232,21 @@ export default async function DashboardPage() {
                 <Link href="/listings" className="text-xs font-medium text-accent hover:underline">View all</Link>
               </div>
               {summary.recentListings.length === 0 ? (
-                <div className="mt-6 flex items-start gap-3 rounded-2xl bg-island-muted p-4 text-sm text-muted-foreground">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                  Approve a product, then choose “Create listing draft” on its review page.
+                // Empty state with the next step as a button, not a box inside the card.
+                <div className="mt-4">
+                  <p className="text-sm text-muted-foreground">
+                    {summary.products.approved > 0
+                      ? `No listing drafts yet. You have ${summary.products.approved} approved ${summary.products.approved === 1 ? 'product' : 'products'} ready to turn into one.`
+                      : 'No listing drafts yet. Approve a product first, then create its draft from the review page.'}
+                  </p>
+                  {summary.products.total > 0 && (
+                    <Link
+                      href={summary.products.approved > 0 ? '/products?status=approved' : '/products?status=pending_review'}
+                      className="btn-secondary mt-4 h-10"
+                    >
+                      {summary.products.approved > 0 ? 'Open approved products' : 'Review products'} <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  )}
                 </div>
               ) : (
                 <ul className="mt-3 divide-y divide-border">

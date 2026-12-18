@@ -310,7 +310,7 @@ export function SearchTrigger() {
       <button
         type="button"
         onClick={openCommandPalette}
-        className="btn-ghost h-10 w-10 px-0 md:hidden"
+        className="btn-ghost h-11 w-11 px-0 md:hidden"
         aria-label="Search"
       >
         <Search className="h-[18px] w-[18px]" aria-hidden="true" />

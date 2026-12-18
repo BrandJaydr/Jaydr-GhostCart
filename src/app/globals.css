@@ -200,6 +200,12 @@
     @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full px-4 text-sm font-medium
       transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
+  /* Touch screens: every button is at least 44 px tall, whatever its h-* class says. */
+  @media (pointer: coarse) {
+    .btn {
+      min-height: 44px;
+    }
+  }
   .btn-primary {
     @apply btn bg-primary-700 text-white hover:bg-primary-800;
   }

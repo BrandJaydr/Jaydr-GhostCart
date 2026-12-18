@@ -41,7 +41,7 @@ Mostly CSS and copy. About half a day. No behaviour changes.
 
 About a day. These change behaviour, so each gets a test.
 
-**B1 and B2 done (2026-12-18).** Parsing lives in `src/lib/input/forgiving.ts`, tested in `src/__tests__/lib/forgiving-input.test.ts`. Invalid fields also get a red border (`.field[aria-invalid='true']`).
+**Phase B done (2026-12-18).** B1 and B2: Parsing lives in `src/lib/input/forgiving.ts`, tested in `src/__tests__/lib/forgiving-input.test.ts`. Invalid fields also get a red border (`.field[aria-invalid='true']`). B3: placeholders live in `src/components/ui/LoadingSkeleton.tsx`; `products/loading.tsx` and `listings/loading.tsx` pick the list or detail shape from the URL, because Next 14.2 doesn't use a `loading.tsx` inside a route group on navigation. B5 also adds a touch-only rule: every `.btn` is at least 44 px tall under `pointer: coarse`.
 
 | # | Where | Today | Change | Cheat sheet |
 |---|---|---|---|---|

@@ -16,6 +16,7 @@ import { SafeImage } from '@/components/ui/SafeImage';
 import { useToast } from '@/components/layout/ToastProvider';
 import { formatMoney, formatRelative, marketplaceName, markupPercent } from '@/lib/format';
 import { formatMoneyInput, parseMoney } from '@/lib/input/forgiving';
+import { DraftSkeleton } from '@/components/ui/LoadingSkeleton';
 
 interface Listing {
   id: string;
@@ -50,6 +51,10 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [priceError, setPriceError] = useState(false);
+  // "Saved ✓" shows on the Save button itself for a moment after a plain save.
+  const [justSaved, setJustSaved] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(savedTimer.current), []);
   const priceRef = useRef<HTMLInputElement>(null);
   const [images, setImages] = useState<string[]>([]);
   const [busy, setBusy] = useState<null | 'save' | 'ready'>(null);
@@ -128,7 +133,13 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
       return;
     }
     hydrate(body.data);
-    toast.success(nextState === 'ready_for_review' ? 'Marked as ready' : nextState === 'draft' ? 'Moved back to draft' : 'Draft saved');
+    if (nextState) {
+      toast.success(nextState === 'ready_for_review' ? 'Marked as ready' : 'Moved back to draft');
+    } else {
+      setJustSaved(true);
+      clearTimeout(savedTimer.current);
+      savedTimer.current = setTimeout(() => setJustSaved(false), 1500);
+    }
   };
 
   if (loadError) {
@@ -145,14 +156,7 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
     );
   }
 
-  if (!listing) {
-    return (
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]" aria-busy="true" aria-label="Loading listing">
-        <div className="island h-[28rem] animate-pulse" />
-        <div className="island h-72 animate-pulse" />
-      </div>
-    );
-  }
+  if (!listing) return <DraftSkeleton />;
 
   const cost = product?.supplierPriceCents ?? null;
   const fees = priceCents === null ? null : Math.round(priceCents * FEE_RATE) + FEE_FIXED_CENTS;
@@ -224,7 +228,7 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
                     {i === 0 && <span className="pill absolute left-2 top-2 bg-black/60 text-white">Main</span>}
                     <button
                       type="button"
-                      className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-black/60 text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+                      className="absolute right-1 top-1 flex h-11 w-11 items-center sm:right-1.5 sm:top-1.5 sm:h-8 sm:w-8 justify-center rounded-lg bg-black/60 text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
                       aria-label={`Remove image ${i + 1}`}
                       onClick={() => setImages(images.filter((_, j) => j !== i))}
                     >
@@ -286,9 +290,16 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
           </section>
 
           <section aria-label="Draft actions" className="widget gap-2">
-            <button type="button" className="btn-primary h-11 w-full" onClick={() => void save()} disabled={busy !== null || !dirty}>
-              {busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              {dirty ? 'Save draft' : 'All changes saved'}
+            <button type="button" className="btn-primary h-11 w-full" onClick={() => void save()} disabled={busy !== null || !dirty} aria-live="polite">
+              {busy === 'save' ? (
+                <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</>
+              ) : justSaved && !dirty ? (
+                <><CheckCircle2 className="h-4 w-4" /> Saved</>
+              ) : dirty ? (
+                <><Save className="h-4 w-4" /> Save draft</>
+              ) : (
+                'All changes saved'
+              )}
             </button>
             {isReady ? (
               <button type="button" className="btn-secondary h-11 w-full" onClick={() => void save('draft')} disabled={busy !== null}>

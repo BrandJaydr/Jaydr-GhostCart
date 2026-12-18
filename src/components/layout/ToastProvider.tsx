@@ -92,8 +92,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </div>
             <button
               onClick={() => removeToast(toast.id)}
-              className="flex-shrink-0 text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="Close toast"
+              type="button"
+              // 44 px hit area; the negative margin keeps the visible layout unchanged.
+              className="-m-3.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-island-muted hover:text-foreground"
+              aria-label="Close notification"
             >
               <X className="w-4 h-4" />
             </button>

@@ -2,6 +2,16 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-18 — Feedback, tap targets and safer buttons (UI plan Phase B3–B7, branch `claude/island-ui-pages`, not yet merged)
+
+- Loading placeholders: Dashboard, Products, Listings, a product's review page and a listing draft now show their layout in grey the moment you click, instead of the old page sitting there until the new one is ready. The review and draft pages use the same shapes while their data loads, so nothing jumps.
+- Saving shows where you're looking. On a listing draft the Save button reads "Saving…", then "Saved", then "All changes saved"; there's no pop-up for a plain save. On the review page, "Saved. The supplier's original values are kept." appears beside Edit for a few seconds. Approve, reject and mark-ready still use pop-ups, since they change the item's state.
+- Bigger tap targets: the theme switch, the phone search button, the account menu and the close button on pop-ups are at least 44 × 44 px, and on touch screens every button is at least 44 px tall. Image delete buttons on a listing draft are 44 px on phones.
+- Dashboard "Recent listings" with no drafts now says what to do next and has a button: "Open approved products" when some are approved, otherwise "Review products". The box-inside-a-card is gone, as is a leftover blurred glow on the "Getting started" card.
+- Review page: Reject moved to the far left of the decision bar, away from Approve, so a slip doesn't reject a product.
+
+Verified: type check and lint clean, 321 unit tests pass, production build OK. A new 19-step browser check covers each item on desktop and phone (including that opening a review page doesn't flash the products grid placeholder). The 20-step flow, the command palette and the forgiving-input checks still pass.
+
 ## 2026-12-18 — Forgiving inputs (UI plan Phase B1–B2, branch `claude/island-ui-pages`, not yet merged)
 
 Links and prices are accepted the way people actually type or paste them.
