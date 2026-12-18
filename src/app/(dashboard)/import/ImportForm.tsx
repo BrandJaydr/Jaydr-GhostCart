@@ -1,0 +1,183 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { CheckCircle2, FileSpreadsheet, Link2, Loader2, Sparkles, Store, UploadCloud } from 'lucide-react';
+
+const SUPPLIERS = [
+  {
+    id: 'mock',
+    name: 'Demo supplier',
+    description: 'Sample catalog — any URL works. Best for trying the flow.',
+    icon: Sparkles,
+  },
+  {
+    id: 'csv',
+    name: 'CSV feed',
+    description: 'A public CSV catalog URL with title, price and image columns.',
+    icon: FileSpreadsheet,
+  },
+  {
+    id: 'aliexpress',
+    name: 'AliExpress',
+    description: 'Needs AliExpress API keys configured on the server.',
+    icon: Store,
+  },
+] as const;
+
+type Stage = 'idle' | 'importing' | 'queued';
+
+function newKey(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+export function ImportForm({ inline }: { inline: boolean }) {
+  const router = useRouter();
+  const [supplierId, setSupplierId] = useState<string>('mock');
+  const [url, setUrl] = useState('');
+  const [stage, setStage] = useState<Stage>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const [duplicateUrl, setDuplicateUrl] = useState<string | null>(null);
+
+  const useSample = () => {
+    setSupplierId('mock');
+    setUrl(`https://demo-supplier.example/products/${Math.floor(Math.random() * 900000 + 100000)}`);
+    setError(null);
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setDuplicateUrl(null);
+    setStage('importing');
+    try {
+      const res = await fetch('/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: url.trim(), supplierId, idempotencyKey: newKey() }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && body.data?.productId) {
+        router.push(`/products/${body.data.productId}/review`);
+        return;
+      }
+      if (res.ok) {
+        setStage('queued');
+        return;
+      }
+      if (res.status === 409) {
+        setDuplicateUrl(url.trim());
+        setError('You already imported this URL.');
+      } else if (res.status === 400 && body.details?.url) {
+        setError('Enter a full link that starts with http:// or https://');
+      } else {
+        setError(body.error ?? 'The import failed. Try again in a moment.');
+      }
+    } catch {
+      setError('Network error. Check your connection and try again.');
+    }
+    setStage('idle');
+  };
+
+  if (stage === 'queued') {
+    return (
+      <div className="island p-8 text-center">
+        <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-500" />
+        <h2 className="mt-3 text-lg font-semibold">Import queued</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          The worker is processing it. It will appear in Products with “Needs review” when it’s done.
+        </p>
+        <div className="mt-6 flex justify-center gap-2">
+          <Link href="/products" className="btn-primary">Go to products</Link>
+          <button type="button" className="btn-secondary" onClick={() => { setUrl(''); setStage('idle'); }}>
+            Import another
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const busy = stage === 'importing';
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <fieldset className="island p-5 sm:p-6">
+        <legend className="sr-only">Supplier</legend>
+        <p className="widget-title mb-4"><span className="icon-chip"><Store className="h-4 w-4" /></span>Choose a supplier</p>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {SUPPLIERS.map((s) => {
+            const Icon = s.icon;
+            const checked = supplierId === s.id;
+            return (
+              <label
+                key={s.id}
+                className={`relative flex cursor-pointer flex-col gap-2 rounded-2xl border p-4 transition-colors ${
+                  checked ? 'border-accent bg-[var(--accent-soft)]' : 'border-border hover:bg-island-muted'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="supplier"
+                  value={s.id}
+                  checked={checked}
+                  onChange={() => setSupplierId(s.id)}
+                  className="sr-only"
+                />
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <Icon className={`h-4 w-4 ${checked ? 'text-accent' : 'text-muted-foreground'}`} />
+                  {s.name}
+                </span>
+                <span className="text-xs leading-relaxed text-muted-foreground">{s.description}</span>
+                {checked && <CheckCircle2 className="absolute right-3 top-3 h-4 w-4 text-accent" aria-hidden="true" />}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <div className="island p-5 sm:p-6">
+        <label htmlFor="url" className="widget-title mb-4"><span className="icon-chip"><Link2 className="h-4 w-4" /></span>Product URL</label>
+        <input
+          id="url"
+          name="url"
+          type="url"
+          required
+          inputMode="url"
+          placeholder="https://supplier.example/products/12345"
+          className="field h-12 text-base"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'url-error' : 'url-hint'}
+          disabled={busy}
+        />
+        {error ? (
+          <p id="url-error" className="field-error" role="alert">
+            {error}{' '}
+            {duplicateUrl && <Link href="/products" className="font-medium underline">Find it in Products</Link>}
+          </p>
+        ) : (
+          <p id="url-hint" className="mt-2 text-xs text-muted-foreground">
+            No supplier link handy?{' '}
+            <button type="button" className="font-medium text-accent hover:underline" onClick={useSample}>
+              Use a sample URL
+            </button>
+          </p>
+        )}
+
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-muted-foreground">
+            {inline ? 'Imports run immediately and open the review screen.' : 'Imports run in the background worker.'}
+          </p>
+          <button type="submit" className="btn-primary h-11 px-6" disabled={busy || !url.trim()}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
+            {busy ? 'Importing…' : 'Import product'}
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}

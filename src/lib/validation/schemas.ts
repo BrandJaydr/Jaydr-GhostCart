@@ -49,6 +49,8 @@ export const ListingUpdateSchema = z.object({
   attributes: z.record(z.unknown()).optional(),
   shipping: z.record(z.unknown()).optional(),
   imageUrls: z.array(z.string().url()).optional(),
+  /** Merchant-controlled states only; queue/submission states are set by the system. */
+  state: z.enum(['draft', 'ready_for_review']).optional(),
 });
 
 export type ProductListQuery = z.infer<typeof ProductListQuerySchema>;

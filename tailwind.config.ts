@@ -23,6 +23,7 @@ const config: Config = {
     // npm ci currently installs HeroUI's theme under its React package.
     "./node_modules/@heroui/react/node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}",
   ],
+  darkMode: 'class',
   safelist: ['dark'],
   theme: {
     extend: {
@@ -41,6 +42,10 @@ const config: Config = {
         foreground: 'var(--foreground)',
         'muted-foreground': 'var(--muted-foreground)',
         border: 'var(--border)',
+        canvas: 'var(--canvas)',
+        island: 'var(--island)',
+        'island-muted': 'var(--island-muted)',
+        accent: 'var(--accent)',
       },
       spacing: theme.spacing,
       borderRadius: theme.borderRadius,

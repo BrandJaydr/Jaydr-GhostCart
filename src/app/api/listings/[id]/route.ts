@@ -136,6 +136,7 @@ export async function PUT(
         attributes: 'attributes',
         shipping: 'shipping',
         imageUrls: 'image_urls',
+        state: 'state',
       };
 
       for (const [key, value] of Object.entries(updates)) {

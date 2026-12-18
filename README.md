@@ -2,7 +2,9 @@
 
 **Enterprise Reseller & Dropshipping Automation Platform**
 
-> **Frontend compatibility notice (verified 2026-08-12):** This repository runs **Next.js 14.2.5, React 18.3.1, and HeroUI v2.8.10**. Tailwind v3 is the intended configuration (`tailwind.config.ts`), but `tailwindcss` is not currently declared in `package.json`/the root lockfile; do not assume an active Tailwind runtime until the UI recovery gate resolves that dependency. See [UI Recovery Brief](Prism%20Working/UI_RECOVERY_BRIEF.md).
+> **Frontend (updated 2026-12):** Next.js 14.2.5, React 18.3.1, Tailwind v3.4 (declared in `devDependencies`) with the GhostCart "island" shell (floating sidebar / top-bar islands and dashboard widgets) and HeroUI v2.8.10 available for primitives. Light, dark and system themes are supported.
+>
+> **Pilot deployment:** see [DEPLOY.md](DEPLOY.md) for running sign-in → dashboard → import → review → listing draft on Vercel Hobby + Supabase Postgres at $0.
 
 Jaydr GhostCart is a high-performance e-commerce management platform designed for resellers, dropshippers, and multi-channel e-commerce brands. It streamlines product importing, data normalization, AI-assisted listing generation, pricing monitoring, and multi-marketplace listing workflows.
 

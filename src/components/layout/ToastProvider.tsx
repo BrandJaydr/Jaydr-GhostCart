@@ -27,17 +27,17 @@ interface ToastContextType {
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
 const iconMap: Record<ToastType, React.ReactNode> = {
-  success: <CheckCircle className="w-5 h-5 text-success" />,
-  error: <XCircle className="w-5 h-5 text-error" />,
-  warning: <AlertTriangle className="w-5 h-5 text-warning" />,
-  info: <Info className="w-5 h-5 text-info" />,
+  success: <CheckCircle className="w-5 h-5 text-emerald-500" />,
+  error: <XCircle className="w-5 h-5 text-red-500" />,
+  warning: <AlertTriangle className="w-5 h-5 text-amber-500" />,
+  info: <Info className="w-5 h-5 text-sky-500" />,
 };
 
 const colorMap: Record<ToastType, string> = {
-  success: 'border-success bg-success-50',
-  error: 'border-error bg-error-50',
-  warning: 'border-warning bg-warning-50',
-  info: 'border-info bg-info-50',
+  success: 'border-l-4 border-l-emerald-500',
+  error: 'border-l-4 border-l-red-500',
+  warning: 'border-l-4 border-l-amber-500',
+  info: 'border-l-4 border-l-sky-500',
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -81,13 +81,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ toasts, addToast, removeToast, success, error, warning, info }}>
       {children}
-      <div className="fixed top-4 right-4 z-50 flex flex-col gap-2 w-[356px] max-w-[100vw]">
+      <div className="fixed right-4 top-20 z-50 flex lg:bottom-28 lg:top-auto w-[356px] max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`flex items-start gap-3 p-4 rounded-lg border shadow-lg ${colorMap[toast.type]} animate-in slide-in-from-right duration-200`}
-            role="alert"
-            aria-live="polite"
+            className={`island flex items-start gap-3 p-4 ${colorMap[toast.type]}`}
+            role={toast.type === 'error' ? 'alert' : 'status'}
           >
             <div className="flex-shrink-0 mt-0.5">
               {iconMap[toast.type]}

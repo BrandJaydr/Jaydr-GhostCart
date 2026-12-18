@@ -1,0 +1,296 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  DollarSign,
+  Download,
+  FileText,
+  Image as ImageIcon,
+  Loader2,
+  Save,
+  Trash2,
+} from 'lucide-react';
+import { StatusPill } from '@/components/ui/StatusPill';
+import { SafeImage } from '@/components/ui/SafeImage';
+import { useToast } from '@/components/layout/ToastProvider';
+import { formatMoney, formatRelative, markupPercent } from '@/lib/format';
+
+interface Listing {
+  id: string;
+  productId: string;
+  marketplace: string;
+  state: string;
+  title: string | null;
+  description: string | null;
+  listPriceCents: number | null;
+  currency: string;
+  imageUrls: string[] | null;
+  updatedAt: string;
+}
+
+interface ProductInfo {
+  title: string;
+  supplierPriceCents: number;
+  currency: string;
+}
+
+const TITLE_LIMIT = 80;
+/** Rough eBay final value fee for the margin preview. Real fees vary by category. */
+const FEE_RATE = 0.1325;
+const FEE_FIXED_CENTS = 30;
+
+export function ListingDraftEditor({ listingId }: { listingId: string }) {
+  const toast = useToast();
+  const [listing, setListing] = useState<Listing | null>(null);
+  const [product, setProduct] = useState<ProductInfo | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [price, setPrice] = useState('');
+  const [images, setImages] = useState<string[]>([]);
+  const [busy, setBusy] = useState<null | 'save' | 'ready'>(null);
+
+  const hydrate = (l: Listing) => {
+    setListing(l);
+    setTitle(l.title ?? '');
+    setDescription(l.description ?? '');
+    setPrice(l.listPriceCents === null ? '' : (l.listPriceCents / 100).toFixed(2));
+    setImages(l.imageUrls ?? []);
+  };
+
+  const load = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const res = await fetch(`/api/listings/${listingId}`, { cache: 'no-store' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(res.status === 404 ? 'This listing doesn’t exist in your workspace.' : body.error ?? 'Could not load the listing.');
+      hydrate(body.data);
+      const pr = await fetch(`/api/products/${body.data.productId}`, { cache: 'no-store' });
+      if (pr.ok) {
+        const pb = await pr.json();
+        setProduct({ title: pb.data.title, supplierPriceCents: pb.data.supplierPriceCents, currency: pb.data.currency });
+      }
+    } catch (err) {
+      setLoadError((err as Error).message);
+    }
+  }, [listingId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const priceCents = useMemo(() => {
+    const n = Number(price);
+    return price.trim() === '' || !Number.isFinite(n) || n < 0 ? null : Math.round(n * 100);
+  }, [price]);
+
+  const dirty =
+    listing !== null &&
+    (title !== (listing.title ?? '') ||
+      description !== (listing.description ?? '') ||
+      priceCents !== listing.listPriceCents ||
+      JSON.stringify(images) !== JSON.stringify(listing.imageUrls ?? []));
+
+  const save = async (nextState?: 'ready_for_review' | 'draft') => {
+    if (!listing) return;
+    if (!title.trim()) {
+      toast.error('Add a title before saving');
+      return;
+    }
+    if (price.trim() !== '' && priceCents === null) {
+      toast.error('Enter a valid price');
+      return;
+    }
+    setBusy(nextState === 'ready_for_review' ? 'ready' : 'save');
+    const payload: Record<string, unknown> = {
+      title: title.trim(),
+      description: description.trim() || ' ',
+      imageUrls: images,
+      currency: listing.currency || 'USD',
+    };
+    if (priceCents !== null) payload.listPriceCents = priceCents;
+    if (nextState) payload.state = nextState;
+
+    const res = await fetch(`/api/listings/${listing.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    setBusy(null);
+    if (!res.ok) {
+      toast.error('Couldn’t save the draft', body.error);
+      return;
+    }
+    hydrate(body.data);
+    toast.success(nextState === 'ready_for_review' ? 'Marked as ready' : nextState === 'draft' ? 'Moved back to draft' : 'Draft saved');
+  };
+
+  if (loadError) {
+    return (
+      <div className="island mx-auto max-w-lg p-10 text-center">
+        <AlertTriangle className="mx-auto h-10 w-10 text-amber-500" />
+        <h1 className="mt-3 text-lg font-semibold">Can’t show this listing</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{loadError}</p>
+        <div className="mt-6 flex justify-center gap-2">
+          <button type="button" className="btn-primary" onClick={() => void load()}>Try again</button>
+          <Link href="/listings" className="btn-secondary">Back to listings</Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!listing) {
+    return (
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]" aria-busy="true" aria-label="Loading listing">
+        <div className="island h-[28rem] animate-pulse" />
+        <div className="island h-72 animate-pulse" />
+      </div>
+    );
+  }
+
+  const cost = product?.supplierPriceCents ?? null;
+  const fees = priceCents === null ? null : Math.round(priceCents * FEE_RATE) + FEE_FIXED_CENTS;
+  const profit = priceCents === null || cost === null || fees === null ? null : priceCents - cost - fees;
+  const markup = markupPercent(priceCents, cost);
+  const currency = listing.currency || 'USD';
+  const isReady = listing.state === 'ready_for_review';
+
+  return (
+    <div className="space-y-3">
+      <section className="flex flex-col gap-3 px-1 pt-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <Link href="/listings" className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="h-3.5 w-3.5" /> Listings
+          </Link>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Listing draft</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <StatusPill status={listing.state} />
+            <span className="uppercase">{listing.marketplace}</span>
+            <span>· saved {formatRelative(listing.updatedAt)}</span>
+            {product && (
+              <span>
+                · from <Link href={`/products/${listing.productId}/review`} className="text-accent hover:underline">{product.title}</Link>
+              </span>
+            )}
+          </div>
+        </div>
+        <a href={`/api/ebay/export/csv?id=${listing.id}`} className="btn-secondary h-10 self-start">
+          <Download className="h-4 w-4" /> Export CSV
+        </a>
+      </section>
+
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
+        <div className="space-y-3">
+          <section aria-label="Listing content" className="widget">
+            <p className="widget-title"><span className="icon-chip"><FileText className="h-4 w-4" /></span>Content</p>
+            <div className="mt-4 space-y-4">
+              <div>
+                <div className="flex items-baseline justify-between">
+                  <label htmlFor="title" className="field-label">Title</label>
+                  <span className={`text-xs tabular-nums ${title.length > TITLE_LIMIT ? 'text-red-600' : 'text-muted-foreground'}`}>
+                    {title.length}/{TITLE_LIMIT}
+                  </span>
+                </div>
+                <input
+                  id="title"
+                  className="field"
+                  value={title}
+                  maxLength={TITLE_LIMIT}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="description" className="field-label">Description</label>
+                <textarea id="description" rows={8} className="field leading-relaxed" value={description} onChange={(e) => setDescription(e.target.value)} />
+              </div>
+            </div>
+          </section>
+
+          <section aria-label="Images" className="widget">
+            <p className="widget-title"><span className="icon-chip"><ImageIcon className="h-4 w-4" /></span>Images <span className="font-normal text-muted-foreground">({images.length})</span></p>
+            {images.length === 0 ? (
+              <p className="mt-4 text-sm text-muted-foreground">No images. Marketplaces usually require at least one.</p>
+            ) : (
+              <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {images.map((src, i) => (
+                  <li key={src} className="group relative aspect-square overflow-hidden rounded-xl bg-island-muted">
+                    <SafeImage src={src} alt={`Listing image ${i + 1}`} className="h-full w-full object-cover" />
+                    {i === 0 && <span className="pill absolute left-2 top-2 bg-black/60 text-white">Main</span>}
+                    <button
+                      type="button"
+                      className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-lg bg-black/60 text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+                      aria-label={`Remove image ${i + 1}`}
+                      onClick={() => setImages(images.filter((_, j) => j !== i))}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <div className="space-y-3">
+          <section aria-label="Pricing" className="widget">
+            <p className="widget-title"><span className="icon-chip"><DollarSign className="h-4 w-4" /></span>Pricing</p>
+            <div className="mt-4">
+              <label htmlFor="price" className="field-label">List price ({currency})</label>
+              <input
+                id="price"
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                className="field h-12 text-lg font-semibold tabular-nums"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+              />
+            </div>
+            <dl className="mt-5 space-y-2.5 text-sm">
+              <div className="flex justify-between"><dt className="text-muted-foreground">Supplier cost</dt><dd className="tabular-nums">{formatMoney(cost, currency)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Est. marketplace fees</dt><dd className="tabular-nums">{fees === null ? '—' : `−${formatMoney(fees, currency)}`}</dd></div>
+              <div className="h-px bg-border" />
+              <div className="flex justify-between font-semibold">
+                <dt>Est. profit</dt>
+                <dd className={`tabular-nums ${profit !== null && profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                  {formatMoney(profit, currency)}
+                </dd>
+              </div>
+              <div className="flex justify-between text-xs text-muted-foreground"><dt>Markup over cost</dt><dd className="tabular-nums">{markup === null ? '—' : `${markup}%`}</dd></div>
+            </dl>
+            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+              Fees are an estimate ({(FEE_RATE * 100).toFixed(2)}% + {formatMoney(FEE_FIXED_CENTS, currency)}); actual eBay fees depend on category.
+            </p>
+          </section>
+
+          <section aria-label="Draft actions" className="widget gap-2">
+            <button type="button" className="btn-primary h-11 w-full" onClick={() => void save()} disabled={busy !== null || !dirty}>
+              {busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {dirty ? 'Save draft' : 'All changes saved'}
+            </button>
+            {isReady ? (
+              <button type="button" className="btn-secondary h-11 w-full" onClick={() => void save('draft')} disabled={busy !== null}>
+                Move back to draft
+              </button>
+            ) : (
+              <button type="button" className="btn-secondary h-11 w-full" onClick={() => void save('ready_for_review')} disabled={busy !== null || priceCents === null}>
+                {busy === 'ready' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                Save &amp; mark ready
+              </button>
+            )}
+            {priceCents === null && !isReady && <p className="text-center text-xs text-muted-foreground">Set a price to mark it ready.</p>}
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              Direct submission to eBay comes later. For now, export the CSV and upload it in eBay’s bulk listing tool.
+            </p>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -2,97 +2,108 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Settings, Package, FileText, Clock, DollarSign, Store, Factory, LayoutDashboard } from 'lucide-react';
+import { BrandMark } from './BrandMark';
+import { LATER_NAV, PRIMARY_NAV, isActive, type NavItem } from './nav';
 
-export interface SidebarSection {
-  title: string;
-  items: SidebarItem[];
-}
-
-export interface SidebarItem {
-  label: string;
-  href: string;
-  icon: React.ReactNode;
-}
-
-export interface SidebarProps {
-  isCollapsed?: boolean;
-  sections?: SidebarSection[];
-}
-
-export function Sidebar({ isCollapsed = false }: SidebarProps) {
-  const pathname = usePathname();
-
-  const sections: SidebarSection[] = [
-    {
-      title: 'Main',
-      items: [
-        { label: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
-        { label: 'Products', href: '/products', icon: <Package className="w-5 h-5" /> },
-        { label: 'Listings', href: '/listings', icon: <FileText className="w-5 h-5" /> },
-      ],
-    },
-    {
-      title: 'Operations',
-      items: [
-        { label: 'Jobs', href: '/jobs', icon: <Clock className="w-5 h-5" /> },
-        { label: 'Repricing', href: '/repricing', icon: <DollarSign className="w-5 h-5" /> },
-      ],
-    },
-    {
-      title: 'Settings',
-      items: [
-        { label: 'General', href: '/settings/general', icon: <Settings className="w-5 h-5" /> },
-        { label: 'Marketplaces', href: '/settings/marketplaces', icon: <Store className="w-5 h-5" /> },
-        { label: 'Suppliers', href: '/settings/suppliers', icon: <Factory className="w-5 h-5" /> },
-      ],
-    },
-  ];
-
+function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
+  const Icon = item.icon;
+  if (item.soon) {
+    return (
+      <span
+        className="flex min-h-[40px] cursor-not-allowed items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground/60"
+        aria-disabled="true"
+        title={`${item.label} is coming soon`}
+      >
+        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+        <span className="flex-1">{item.label}</span>
+        <span className="pill bg-island-muted text-[10px] text-muted-foreground">Soon</span>
+      </span>
+    );
+  }
+  const active = isActive(pathname, item.href);
   return (
-    <nav className="flex flex-col h-full bg-surface border-r border-border">
-      {/* Brand */}
-      <div className="p-4 border-b border-border">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-primary-500 flex items-center justify-center text-white font-bold">
-            G
-          </div>
-          {!isCollapsed && (
-            <span className="font-bold text-lg text-foreground">GhostCart</span>
-          )}
-        </div>
-      </div>
+    <Link
+      href={item.href}
+      aria-current={active ? 'page' : undefined}
+      className={`flex min-h-[40px] items-center gap-3 rounded-xl px-3 text-sm transition-colors ${
+        active
+          ? 'bg-[var(--accent-soft)] font-semibold text-accent'
+          : 'text-muted-foreground hover:bg-island-muted hover:text-foreground'
+      }`}
+    >
+      <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+      {item.label}
+    </Link>
+  );
+}
 
-      {/* Navigation Items */}
-      <div className="flex-1 overflow-y-auto py-4">
-        {sections.map((section) => (
-          <div key={section.title} className="mb-6">
-            {!isCollapsed && (
-              <div className="px-4 mb-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                {section.title}
-              </div>
-            )}
-            {section.items.map((item) => {
-              const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-3 px-4 py-2 mx-2 rounded-lg transition-colors ${
-                    isActive
-                      ? 'bg-primary-50 text-primary-700 font-medium'
-                      : 'text-muted-foreground hover:bg-surface-elevated hover:text-foreground'
-                  }`}
-                  aria-label={item.label}
-                >
-                  {item.icon}
-                  {!isCollapsed && <span>{item.label}</span>}
-                </Link>
-              );
-            })}
-          </div>
+/** Desktop navigation: a floating island on the left edge. */
+export function Sidebar({ workspaceName }: { workspaceName: string }) {
+  const pathname = usePathname() ?? '';
+  return (
+    <nav aria-label="Main" className="island flex h-full flex-col p-3">
+      <Link href="/dashboard" className="mb-4 flex items-center gap-3 rounded-xl px-2 py-2">
+        <BrandMark />
+        <span className="min-w-0">
+          <span className="block text-[15px] font-bold leading-tight tracking-tight">GhostCart</span>
+          <span className="block truncate text-xs text-muted-foreground">{workspaceName}</span>
+        </span>
+      </Link>
+
+      <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        Workflow
+      </p>
+      <div className="flex flex-col gap-0.5">
+        {PRIMARY_NAV.map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} />
         ))}
       </div>
+
+      <p className="mt-6 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        Coming next
+      </p>
+      <div className="flex flex-col gap-0.5">
+        {LATER_NAV.map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} />
+        ))}
+      </div>
+
+      <div className="mt-auto rounded-2xl bg-island-muted p-4">
+        <p className="text-xs font-semibold">Pilot build</p>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          Import a product, review it, and turn it into a listing draft.
+        </p>
+      </div>
+    </nav>
+  );
+}
+
+/** Mobile navigation: a floating dock island pinned to the bottom of the screen. */
+export function MobileDock() {
+  const pathname = usePathname() ?? '';
+  return (
+    <nav
+      aria-label="Main"
+      className="island-bar fixed inset-x-3 bottom-3 z-40 flex items-center justify-around rounded-[1.5rem] px-2 py-1.5 lg:hidden"
+      style={{ paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom))' }}
+    >
+      {PRIMARY_NAV.map((item) => {
+        const Icon = item.icon;
+        const active = isActive(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? 'page' : undefined}
+            className={`flex min-h-[48px] min-w-[64px] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium ${
+              active ? 'bg-[var(--accent-soft)] text-accent' : 'text-muted-foreground'
+            }`}
+          >
+            <Icon className="h-5 w-5" aria-hidden="true" />
+            {item.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

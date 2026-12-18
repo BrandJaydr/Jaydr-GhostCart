@@ -1,333 +1,362 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { ProductCorrectionForm } from '@/components/import/ProductCorrectionForm';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Gauge,
+  ImageOff,
+  Loader2,
+  Pencil,
+  RotateCcw,
+  XCircle,
+} from 'lucide-react';
 import type { CanonicalProduct } from '@/lib/types/canonical';
+import { StatusPill } from '@/components/ui/StatusPill';
+import { SafeImage } from '@/components/ui/SafeImage';
+import { useToast } from '@/components/layout/ToastProvider';
+import { formatMoney, formatRelative } from '@/lib/format';
 
-interface ProductReviewClientProps {
-  productId: string;
+type Product = CanonicalProduct & { reviewStatus?: string; normalizationCompleteness?: number | null };
+
+const AVAILABILITY = [
+  { value: 'in_stock', label: 'In stock' },
+  { value: 'limited', label: 'Limited stock' },
+  { value: 'out_of_stock', label: 'Out of stock' },
+  { value: 'unknown', label: 'Unknown' },
+];
+
+interface Draft {
+  title: string;
+  description: string;
+  price: string;
+  availability: string;
 }
 
-export function ProductReviewClient({ productId }: ProductReviewClientProps) {
-  const [product, setProduct] = useState<CanonicalProduct | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [savingCorrections, setSavingCorrections] = useState(false);
-  const [reviewStatus, setReviewStatus] = useState<'pending_review' | 'approved' | 'rejected' | null>(null);
+function toDraft(p: Product): Draft {
+  return {
+    title: p.title ?? '',
+    description: p.description ?? '',
+    price: ((p.supplierPriceCents ?? 0) / 100).toFixed(2),
+    availability: p.availability ?? 'unknown',
+  };
+}
 
-  const fetchProduct = useCallback(async () => {
+export function ProductReviewClient({ productId }: { productId: string }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [product, setProduct] = useState<Product | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [activeImage, setActiveImage] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [busy, setBusy] = useState<null | 'save' | 'approved' | 'rejected' | 'listing'>(null);
+
+  const load = useCallback(async () => {
+    setLoadError(null);
     try {
-      setLoading(true);
-      setError(null);
-      const response = await fetch(`/api/products/${productId}`);
-      
-      if (!response.ok) {
-        throw new Error(`Failed to fetch product: ${response.statusText}`);
-      }
-      
-      const data = await response.json();
-      setProduct(data.data);
-      setReviewStatus(data.data.reviewStatus);
+      const res = await fetch(`/api/products/${productId}`, { cache: 'no-store' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(res.status === 404 ? 'This product doesn’t exist in your workspace.' : body.error ?? 'Could not load the product.');
+      setProduct(body.data);
+      setDraft(toDraft(body.data));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load product');
-    } finally {
-      setLoading(false);
+      setLoadError((err as Error).message);
     }
   }, [productId]);
 
   useEffect(() => {
-    fetchProduct();
-  }, [fetchProduct]);
+    void load();
+  }, [load]);
 
-  const handleSaveCorrections = async (corrections: Record<string, { original: string; corrected: string }>) => {
-    try {
-      setSavingCorrections(true);
-      const response = await fetch(`/api/products/${productId}/corrections`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(corrections),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to save corrections: ${response.statusText}`);
-      }
-
-      // Refresh product data after saving
-      await fetchProduct();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save corrections');
-    } finally {
-      setSavingCorrections(false);
+  const saveEdits = async () => {
+    if (!product || !draft) return;
+    const changes: Record<string, unknown> = {};
+    if (draft.title.trim() !== product.title) changes.title = draft.title.trim();
+    if (draft.description !== (product.description ?? '')) changes.description = draft.description;
+    const cents = Math.round(Number(draft.price) * 100);
+    if (!Number.isFinite(cents) || cents < 0) {
+      toast.error('Enter a valid price');
+      return;
     }
+    if (cents !== product.supplierPriceCents) changes.supplier_price_cents = cents;
+    if (draft.availability !== product.availability) changes.availability = draft.availability;
+    if (Object.keys(changes).length === 0) {
+      setEditing(false);
+      return;
+    }
+    if (changes.title === '') {
+      toast.error('Title can’t be empty');
+      return;
+    }
+    setBusy('save');
+    const res = await fetch(`/api/products/${productId}/corrections`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(changes),
+    });
+    setBusy(null);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      toast.error('Couldn’t save your changes', body.error);
+      return;
+    }
+    toast.success('Changes saved', 'The original supplier values are kept for audit.');
+    setEditing(false);
+    await load();
   };
 
-  const handleApprove = async () => {
-    try {
-      const response = await fetch(`/api/products/${productId}/review-status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'approved' }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to approve product: ${response.statusText}`);
-      }
-
-      setReviewStatus('approved');
-      await fetchProduct();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to approve product');
+  const setStatus = async (status: 'approved' | 'rejected') => {
+    setBusy(status);
+    const res = await fetch(`/api/products/${productId}/review-status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    setBusy(null);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      toast.error(status === 'approved' ? 'Couldn’t approve' : 'Couldn’t reject', body.error);
+      return;
     }
+    toast.success(status === 'approved' ? 'Product approved' : 'Product rejected');
+    await load();
   };
 
-  const handleReject = async () => {
-    try {
-      const response = await fetch(`/api/products/${productId}/review-status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'rejected' }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to reject product: ${response.statusText}`);
-      }
-
-      setReviewStatus('rejected');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to reject product');
+  const createListing = async () => {
+    setBusy('listing');
+    const res = await fetch('/api/listings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productId, marketplace: 'ebay' }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.data?.id) {
+      setBusy(null);
+      toast.error('Couldn’t create the listing draft', body.error);
+      return;
     }
+    router.push(`/listings/${body.data.id}/draft`);
   };
 
-  if (loading) {
+  if (loadError) {
     return (
-      <div style={{ padding: '2rem', textAlign: 'center' }}>
-        <p>Loading product...</p>
+      <div className="island mx-auto max-w-lg p-10 text-center">
+        <AlertTriangle className="mx-auto h-10 w-10 text-amber-500" />
+        <h1 className="mt-3 text-lg font-semibold">Can’t show this product</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{loadError}</p>
+        <div className="mt-6 flex justify-center gap-2">
+          <button type="button" className="btn-primary" onClick={() => void load()}>Try again</button>
+          <Link href="/products" className="btn-secondary">Back to products</Link>
+        </div>
       </div>
     );
   }
 
-  if (error || !product) {
+  if (!product || !draft) {
     return (
-      <div style={{ padding: '2rem', textAlign: 'center' }}>
-        <p style={{ color: 'red' }}>{error || 'Product not found'}</p>
-        <button onClick={fetchProduct} style={{ marginTop: '1rem' }}>
-          Retry
-        </button>
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" aria-busy="true" aria-label="Loading product">
+        <div className="island aspect-square animate-pulse" />
+        <div className="space-y-3">
+          <div className="island h-56 animate-pulse" />
+          <div className="island h-40 animate-pulse" />
+        </div>
       </div>
     );
   }
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'approved': return 'green';
-      case 'rejected': return 'red';
-      case 'pending_review': return 'orange';
-      default: return 'gray';
-    }
-  };
-
-  const completeness = product.normalizationCompleteness ?? 0;
+  const status = product.reviewStatus ?? 'pending_review';
+  const images = [product.primaryImageUrl, ...(product.additionalImageUrls ?? [])].filter(Boolean) as string[];
+  const confidence = product.confidence ?? [];
+  const overall = confidence.length
+    ? Math.round((confidence.reduce((a, c) => a + (c.score ?? 0), 0) / confidence.length) * 100)
+    : null;
+  const warnings = confidence.flatMap((c) => (c.warnings ?? []).map((w) => ({ field: c.field, text: w })));
 
   return (
-    <main aria-label={`Review product ${productId}`} style={{ padding: '2rem' }}>
-      {/* Header */}
-      <div style={{ marginBottom: '2rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-          <h1 style={{ fontSize: '1.875rem', fontWeight: '700', margin: 0 }}>
-            Review Product
-          </h1>
-          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.875rem', color: '#6b7280' }}>
-              ID: {productId.slice(0, 8)}...
-            </span>
-            <span 
-              style={{ 
-                padding: '0.25rem 0.75rem',
-                borderRadius: '9999px',
-                fontSize: '0.75rem',
-                fontWeight: '600',
-                backgroundColor: `${getStatusColor(reviewStatus || 'pending_review')}20`,
-                color: getStatusColor(reviewStatus || 'pending_review')
-              }}
-            >
-              {reviewStatus?.replace('_', ' ').toUpperCase() || 'PENDING REVIEW'}
-            </span>
+    <div className="space-y-3">
+      <section className="flex flex-col gap-3 px-1 pt-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <Link href="/products" className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="h-3.5 w-3.5" /> Products
+          </Link>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-balance">{product.title}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <StatusPill status={status} />
+            <span>Imported {formatRelative(product.importedAt)}</span>
+            {product.identifiers?.sku && <span>· SKU {String(product.identifiers.sku)}</span>}
           </div>
         </div>
-        
-        {/* Quality Metrics */}
-        <div style={{ 
-          display: 'flex', 
-          gap: '2rem', 
-          padding: '1rem',
-          backgroundColor: '#f9fafb',
-          borderRadius: '0.5rem',
-          marginBottom: '1rem'
-        }}>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.25rem' }}>
-              Data Completeness
-            </div>
-            <div style={{ fontSize: '1.125rem', fontWeight: '600' }}>
-              {Math.round(completeness * 100)}%
-            </div>
-          </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.25rem' }}>
-              Confidence Score
-            </div>
-            <div style={{ fontSize: '1.125rem', fontWeight: '600' }}>
-              {Math.round((product.confidence?.reduce((acc, c) => acc + (c.score ?? 0), 0) / (product.confidence?.length || 1)) * 100)}%
-            </div>
-          </div>
-          <div>
-            <div style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.25rem' }}>
-              Imported
-            </div>
-            <div style={{ fontSize: '1.125rem', fontWeight: '600' }}>
-              {new Date(product.importedAt).toLocaleDateString()}
-            </div>
-          </div>
-        </div>
-      </div>
+      </section>
 
-      {/* Product Details */}
-      <div style={{ marginBottom: '2rem' }}>
-        <h2 style={{ fontSize: '1.25rem', fontWeight: '600', marginBottom: '1rem' }}>
-          Product Details
-        </h2>
-        <div style={{ 
-          padding: '1.5rem',
-          backgroundColor: 'white',
-          borderRadius: '0.5rem',
-          border: '1px solid #e5e7eb',
-          marginBottom: '1rem'
-        }}>
-          <div style={{ marginBottom: '1rem' }}>
-            <strong style={{ color: '#374151' }}>Title:</strong> {product.title}
-          </div>
-          <div style={{ marginBottom: '1rem' }}>
-            <strong style={{ color: '#374151' }}>Description:</strong> {product.description || '(none)'}
-          </div>
-          <div style={{ marginBottom: '1rem' }}>
-            <strong style={{ color: '#374151' }}>Price:</strong> ${(product.supplierPriceCents / 100).toFixed(2)} {product.currency}
-          </div>
-          <div style={{ marginBottom: '1rem' }}>
-            <strong style={{ color: '#374151' }}>Availability:</strong> {product.availability.replace('_', ' ')}
-          </div>
-          <div style={{ marginBottom: '1rem' }}>
-            <strong style={{ color: '#374151' }}>Source URL:</strong>{' '}
-            <a href={product.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#3b82f6' }}>
-              {product.sourceUrl}
-            </a>
-          </div>
-          {product.primaryImageUrl && (
-            <div style={{ marginTop: '1rem' }}>
-              <strong style={{ color: '#374151' }}>Primary Image:</strong>
-              <div style={{ marginTop: '0.5rem' }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img 
-                  src={product.primaryImageUrl} 
-                  alt={product.title}
-                  style={{ maxWidth: '200px', borderRadius: '0.375rem' }}
-                />
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        {/* Gallery island */}
+        <section aria-label="Images" className="island p-3">
+          <div className="aspect-square overflow-hidden rounded-2xl bg-island-muted">
+            {images.length > 0 ? (
+              <SafeImage src={images[activeImage] ?? images[0]} alt={product.title} className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+                <ImageOff className="h-8 w-8" /> No images from the supplier
               </div>
+            )}
+          </div>
+          {images.length > 1 && (
+            <div className="mt-3 flex gap-2">
+              {images.map((src, i) => (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => setActiveImage(i)}
+                  aria-label={`Show image ${i + 1}`}
+                  aria-pressed={i === activeImage}
+                  className={`h-16 w-16 overflow-hidden rounded-xl border-2 ${i === activeImage ? 'border-accent' : 'border-transparent opacity-70 hover:opacity-100'}`}
+                >
+                  <SafeImage src={src} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
             </div>
           )}
+        </section>
+
+        <div className="space-y-3">
+          {/* Details island */}
+          <section aria-label="Product details" className="widget">
+            <div className="flex items-center justify-between">
+              <p className="widget-title"><span className="icon-chip"><FileText className="h-4 w-4" /></span>Details</p>
+              {!editing ? (
+                <button type="button" className="btn-ghost h-9 px-3" onClick={() => setEditing(true)}>
+                  <Pencil className="h-4 w-4" /> Edit
+                </button>
+              ) : null}
+            </div>
+
+            {editing ? (
+              <div className="mt-4 space-y-4">
+                <div>
+                  <label htmlFor="title" className="field-label">Title</label>
+                  <input id="title" className="field" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+                </div>
+                <div>
+                  <label htmlFor="description" className="field-label">Description</label>
+                  <textarea id="description" rows={5} className="field" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="price" className="field-label">Supplier cost ({product.currency})</label>
+                    <input id="price" type="number" min="0" step="0.01" inputMode="decimal" className="field" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} />
+                  </div>
+                  <div>
+                    <label htmlFor="availability" className="field-label">Availability</label>
+                    <select id="availability" className="field" value={draft.availability} onChange={(e) => setDraft({ ...draft, availability: e.target.value })}>
+                      {AVAILABILITY.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button type="button" className="btn-secondary" onClick={() => { setDraft(toDraft(product)); setEditing(false); }}>
+                    <RotateCcw className="h-4 w-4" /> Cancel
+                  </button>
+                  <button type="button" className="btn-primary" onClick={() => void saveEdits()} disabled={busy === 'save'}>
+                    {busy === 'save' && <Loader2 className="h-4 w-4 animate-spin" />} Save changes
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-muted-foreground">Supplier cost</dt>
+                  <dd className="mt-0.5 text-xl font-semibold tabular-nums">{formatMoney(product.supplierPriceCents, product.currency)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Availability</dt>
+                  <dd className="mt-1 text-sm font-medium">{AVAILABILITY.find((a) => a.value === product.availability)?.label ?? product.availability}</dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-xs text-muted-foreground">Description</dt>
+                  <dd className="mt-1 whitespace-pre-line text-sm leading-relaxed">{product.description || <span className="text-muted-foreground">No description</span>}</dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-xs text-muted-foreground">Source</dt>
+                  <dd className="mt-1 text-sm">
+                    <a href={product.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1 text-accent hover:underline">
+                      <span className="truncate">{product.sourceUrl}</span>
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                    </a>
+                  </dd>
+                </div>
+              </dl>
+            )}
+          </section>
+
+          {/* Data quality island */}
+          <section aria-label="Data quality" className="widget">
+            <div className="flex items-center justify-between">
+              <p className="widget-title"><span className="icon-chip"><Gauge className="h-4 w-4" /></span>Data quality</p>
+              {overall !== null && <span className="text-sm font-semibold tabular-nums">{overall}%</span>}
+            </div>
+            <ul className="mt-4 space-y-3">
+              {confidence.map((c) => {
+                const pct = Math.round((c.score ?? 0) * 100);
+                return (
+                  <li key={c.field}>
+                    <div className="flex justify-between text-xs">
+                      <span className="capitalize text-muted-foreground">{c.field.replace(/_/g, ' ')}</span>
+                      <span className="tabular-nums">{pct}%</span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-island-muted">
+                      <div className={`h-full rounded-full ${pct >= 80 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${pct}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {warnings.length > 0 && (
+              <ul className="mt-4 space-y-2">
+                {warnings.map((w, i) => (
+                  <li key={i} className="flex gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span><span className="font-medium capitalize">{w.field}:</span> {w.text}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
       </div>
 
-      {/* Correction Form */}
-      <ProductCorrectionForm
-        product={product}
-        onSaveCorrections={handleSaveCorrections}
-        isLoading={savingCorrections}
-      />
-
-      {/* Approval Actions */}
-      {reviewStatus === 'pending_review' && (
-        <div style={{ 
-          marginTop: '2rem',
-          padding: '1.5rem',
-          backgroundColor: 'white',
-          borderRadius: '0.5rem',
-          border: '1px solid #e5e7eb',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}>
-          <div>
-            <h3 style={{ fontSize: '1.125rem', fontWeight: '600', marginBottom: '0.25rem' }}>
-              Ready to use this product?
-            </h3>
-            <p style={{ fontSize: '0.875rem', color: '#6b7280' }}>
-              Approve to enable listing generation, or reject if this product is not suitable.
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '1rem' }}>
-            <button
-              onClick={handleReject}
-              style={{
-                padding: '0.5rem 1rem',
-                fontSize: '0.875rem',
-                backgroundColor: 'white',
-                border: '1px solid #dc2626',
-                borderRadius: '0.375rem',
-                color: '#dc2626',
-                cursor: 'pointer',
-                fontWeight: '500'
-              }}
-            >
-              Reject
+      {/* Decision bar: a floating island that stays in reach. */}
+      <section
+        aria-label="Review decision"
+        className="island-bar sticky bottom-24 z-20 flex flex-col gap-3 rounded-[1.25rem] p-4 sm:flex-row sm:items-center sm:justify-between lg:bottom-3"
+      >
+        <p className="text-sm">
+          {status === 'pending_review' && 'Check the details above, then approve this product to list it.'}
+          {status === 'approved' && 'Approved. Create a listing draft to set your price and export it.'}
+          {status === 'rejected' && 'Rejected products can’t be listed. You can still approve it if you change your mind.'}
+        </p>
+        <div className="flex gap-2">
+          {status !== 'rejected' && status !== 'approved' && (
+            <button type="button" className="btn-danger" onClick={() => void setStatus('rejected')} disabled={busy !== null}>
+              {busy === 'rejected' ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />} Reject
             </button>
-            <button
-              onClick={handleApprove}
-              style={{
-                padding: '0.5rem 1rem',
-                fontSize: '0.875rem',
-                backgroundColor: '#16a34a',
-                border: 'none',
-                borderRadius: '0.375rem',
-                color: 'white',
-                cursor: 'pointer',
-                fontWeight: '500'
-              }}
-            >
-              Approve
+          )}
+          {status !== 'approved' ? (
+            <button type="button" className="btn-primary" onClick={() => void setStatus('approved')} disabled={busy !== null || editing}>
+              {busy === 'approved' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Approve
             </button>
-          </div>
+          ) : (
+            <button type="button" className="btn-primary" onClick={() => void createListing()} disabled={busy !== null || editing}>
+              {busy === 'listing' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} Create listing draft
+            </button>
+          )}
         </div>
-      )}
-
-      {reviewStatus === 'approved' && (
-        <div style={{ 
-          marginTop: '2rem',
-          padding: '1.5rem',
-          backgroundColor: '#dcfce7',
-          borderRadius: '0.5rem',
-          border: '1px solid #16a34a',
-          textAlign: 'center'
-        }}>
-          <p style={{ color: '#166534', fontWeight: '500', margin: 0 }}>
-            ✓ This product has been approved and is ready for listing generation.
-          </p>
-        </div>
-      )}
-
-      {reviewStatus === 'rejected' && (
-        <div style={{ 
-          marginTop: '2rem',
-          padding: '1.5rem',
-          backgroundColor: '#fee2e2',
-          borderRadius: '0.5rem',
-          border: '1px solid #dc2626',
-          textAlign: 'center'
-        }}>
-          <p style={{ color: '#991b1b', fontWeight: '500', margin: 0 }}>
-            ✗ This product has been rejected and cannot be used for listings.
-          </p>
-        </div>
-      )}
-    </main>
+      </section>
+    </div>
   );
 }

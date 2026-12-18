@@ -108,42 +108,68 @@ export async function POST(req: NextRequest) {
       tenantId,
       async (client) => {
         const product = await client.query(
-          'SELECT id FROM products WHERE id = $1 AND tenant_id = $2 LIMIT 1',
+          `SELECT id, title, description, supplier_price_cents, currency,
+                  primary_image_url, additional_image_urls, review_status
+             FROM products WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
           [productId, tenantId],
         );
         if (product.rowCount === 0) {
           throw Object.assign(new Error('Product not found'), { status: 404 });
         }
+        const p = product.rows[0];
+        if (p.review_status !== 'approved') {
+          throw Object.assign(new Error('Approve the product before creating a listing'), { status: 409 });
+        }
 
-        const id = `lst_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-        const now = new Date().toISOString();
-        const key = idempotencyKey ?? null;
-
-        await client.query(
-          `INSERT INTO listing_drafts
-             (id, tenant_id, product_id, marketplace, state, title, description,
-              list_price_cents, currency, attributes, shipping, image_urls,
-              idempotency_key, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, 'draft', '', '', NULL, 'USD', '{}'::jsonb,
-                   '{}'::jsonb, ARRAY[]::text[], $5, $6, $7)
-           ON CONFLICT (idempotency_key) DO UPDATE
-             SET updated_at = EXCLUDED.updated_at
-           RETURNING id, tenant_id, product_id, marketplace, state, title, description,
+        const columns = `id, tenant_id, product_id, marketplace, state, title, description,
                      list_price_cents, currency, attributes, shipping, image_urls,
                      idempotency_key, marketplace_listing_id, last_error,
-                     created_at, updated_at`,
-          [id, tenantId, productId, marketplace, key, now, now],
+                     created_at, updated_at`;
+
+        // One open draft per product and marketplace: return it instead of
+        // creating a duplicate (GC-L6-02).
+        const existing = await client.query(
+          `SELECT ${columns} FROM listing_drafts
+            WHERE tenant_id = $1 AND product_id = $2 AND marketplace = $3
+              AND state IN ('draft', 'ready_for_review')
+            ORDER BY updated_at DESC LIMIT 1`,
+          [tenantId, productId, marketplace],
         );
 
-        const row = (await client.query(
-          `SELECT id, tenant_id, product_id, marketplace, state, title, description,
+        // Prefill from the reviewed product: eBay caps titles at 80 characters;
+        // the starting price is a 60% markup ending in .99 for the merchant to adjust.
+        const supplierCents = Number(p.supplier_price_cents ?? 0);
+        const suggestedCents = supplierCents > 0
+          ? Math.max(99, Math.ceil((supplierCents * 1.6) / 100) * 100 - 1)
+          : null;
+        const images = [p.primary_image_url, ...(p.additional_image_urls ?? [])].filter(
+          (u: unknown): u is string => typeof u === 'string' && u.length > 0,
+        );
+
+        const row = (existing.rowCount ?? 0) > 0
+          ? existing.rows[0]
+          : (await client.query(
+              `INSERT INTO listing_drafts
+                 (tenant_id, product_id, marketplace, state, title, description,
                   list_price_cents, currency, attributes, shipping, image_urls,
-                  idempotency_key, marketplace_listing_id, last_error,
-                  created_at, updated_at
-             FROM listing_drafts
-             WHERE id = $1 AND tenant_id = $2`,
-          [id, tenantId],
-        )).rows[0];
+                  idempotency_key, created_at, updated_at)
+               VALUES ($1, $2, $3, 'draft', $4, $5, $6, $7, '{}'::jsonb,
+                       '{}'::jsonb, $8::text[], $9, now(), now())
+               ON CONFLICT (idempotency_key) DO UPDATE
+                 SET updated_at = EXCLUDED.updated_at
+               RETURNING ${columns}`,
+              [
+                tenantId,
+                productId,
+                marketplace,
+                String(p.title ?? '').slice(0, 80),
+                p.description ?? '',
+                suggestedCents,
+                p.currency ?? 'USD',
+                images,
+                idempotencyKey ?? null,
+              ],
+            )).rows[0];
 
         return {
           id: row.id,
@@ -172,6 +198,7 @@ export async function POST(req: NextRequest) {
     const status = (err as { status?: number }).status;
     console.error('[API] POST /api/listings DB error:', (err as Error).message);
     if (status === 404) return apiError('Product not found', null, 404);
+    if (status === 409) return apiError((err as Error).message, null, 409);
     return apiError('Failed to create listing draft', undefined, 500);
   }
 }

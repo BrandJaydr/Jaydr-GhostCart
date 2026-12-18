@@ -3,7 +3,8 @@ import { apiSuccess, apiError } from '@/lib/api/response';
 import { z } from 'zod';
 import { getAIClient, type AnalysisResponse } from '@/lib/ai/ai-client';
 import { getCacheManager, CacheManager } from '@/lib/ai/cache-manager';
-import { db, DEV_TENANT_ID } from '@/lib/db/index';
+import { db } from '@/lib/db/index';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 
 /**
  * Schema for AI analysis request
@@ -45,7 +46,8 @@ export async function POST(req: NextRequest) {
 
   // @agent:forge Replace this with the tenantId resolved from the
   // authenticated session once next-auth is configured.
-  const tenantId = DEV_TENANT_ID;
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) return apiError('Unauthorized', null, 401);
 
   try {
     // Generate cache key
@@ -150,7 +152,8 @@ export async function GET(req: NextRequest) {
   }
 
   // @agent:forge Replace with session tenantId
-  const tenantId = DEV_TENANT_ID;
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) return apiError('Unauthorized', null, 401);
 
   try {
     // Query database for product analysis

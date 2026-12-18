@@ -38,15 +38,38 @@ function requireDatabaseUrl(): string {
 
 type PoolInstance = InstanceType<typeof Pool>;
 
+/**
+ * Connection settings for the pool. Hosted Postgres (Supabase, Neon) needs TLS:
+ * set DATABASE_SSL=true. Their certificates chain to a provider CA that Node
+ * does not ship, so the connection is encrypted without CA verification
+ * (DATABASE_SSL=verify turns verification on when you supply the CA through
+ * NODE_EXTRA_CA_CERTS). `sslmode` is removed from the URL so it cannot
+ * override these settings.
+ */
+export function connectionOptions(url: string): { connectionString: string; ssl?: { rejectUnauthorized: boolean } } {
+  const mode = (process.env.DATABASE_SSL ?? '').toLowerCase();
+  if (mode !== 'true' && mode !== 'verify') return { connectionString: url };
+  let connectionString = url;
+  try {
+    const parsed = new URL(url);
+    parsed.searchParams.delete('sslmode');
+    connectionString = parsed.toString();
+  } catch {
+    // Not a URL-shaped connection string: pass it through unchanged.
+  }
+  return { connectionString, ssl: { rejectUnauthorized: mode === 'verify' } };
+}
+
 let poolInstance: PoolInstance | undefined;
 
 /** Shared PostgreSQL connection pool, created on first use. */
 function createPool(): PoolInstance {
   if (!poolInstance) {
     poolInstance = new Pool({
-      connectionString: requireDatabaseUrl(),
+      ...connectionOptions(requireDatabaseUrl()),
       // TODO: @agent:archivist Tune pool size: max = (web_concurrency + worker_concurrency) * 2
-      max: 10,
+      // Serverless hosts run many small instances; keep each pool small there.
+      max: Number(process.env.DATABASE_POOL_MAX ?? 10),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
     });

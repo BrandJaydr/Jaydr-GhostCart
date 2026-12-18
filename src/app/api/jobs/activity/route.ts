@@ -1,7 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api/response';
 import { z } from 'zod';
-import { db, DEV_TENANT_ID } from '@/lib/db/index';
+import { db } from '@/lib/db/index';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 
 /**
  * Schema for activity history query
@@ -37,7 +38,8 @@ export async function GET(req: NextRequest) {
 
   // @agent:forge Replace this with the tenantId resolved from the
   // authenticated session once next-auth is configured.
-  const tenantId = DEV_TENANT_ID;
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) return apiError('Unauthorized', null, 401);
 
   try {
     // Build WHERE clause for filters

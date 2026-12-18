@@ -1,6 +1,7 @@
 ﻿import type { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api/response';
-import { withTenant, DEV_TENANT_ID } from '@/lib/db';
+import { withTenant } from '@/lib/db';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 import type { ProductReviewStatus } from '@/lib/types/canonical';
 
 /**
@@ -16,6 +17,9 @@ export async function POST(
   req: NextRequest,
   { params }: { params: { id: string } },
 ) {
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) return apiError('Unauthorized', null, 401);
+
   const productId = params.id;
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!uuidRegex.test(productId)) {
@@ -24,7 +28,7 @@ export async function POST(
 
   try {
     const result = await withTenant<{ found: boolean; approved: boolean }>(
-      DEV_TENANT_ID,
+      tenantId,
       async (client) => {
         const row = await client.query(
           `UPDATE products SET review_status = 'approved'
@@ -44,7 +48,7 @@ export async function POST(
           `INSERT INTO audit_events
              (tenant_id, user_id, action, entity_type, entity_id, metadata, created_at)
            VALUES ($1, NULL, 'product.approved', 'products', $2, '{}'::jsonb, now())`,
-          [DEV_TENANT_ID, productId],
+          [tenantId, productId],
         );
         return { found: true, approved: true };
       },
