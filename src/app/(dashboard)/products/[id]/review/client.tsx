@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -18,6 +18,7 @@ import {
 import type { CanonicalProduct } from '@/lib/types/canonical';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { SafeImage } from '@/components/ui/SafeImage';
+import { formatMoneyInput, parseMoney } from '@/lib/input/forgiving';
 import { useToast } from '@/components/layout/ToastProvider';
 import { formatMoney, formatRelative } from '@/lib/format';
 import type { CanonicalVariant } from '@/lib/types/canonical';
@@ -55,7 +56,7 @@ function toDraft(p: Product): Draft {
   return {
     title: p.title ?? '',
     description: p.description ?? '',
-    price: ((p.supplierPriceCents ?? 0) / 100).toFixed(2),
+    price: formatMoneyInput(p.supplierPriceCents ?? 0),
     availability: p.availability ?? 'unknown',
   };
 }
@@ -96,6 +97,8 @@ export function ProductReviewClient({ productId }: { productId: string }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState<null | 'save' | 'approved' | 'rejected' | 'listing'>(null);
+  const [costError, setCostError] = useState(false);
+  const costRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -119,9 +122,11 @@ export function ProductReviewClient({ productId }: { productId: string }) {
     const changes: Record<string, unknown> = {};
     if (draft.title.trim() !== product.title) changes.title = draft.title.trim();
     if (draft.description !== (product.description ?? '')) changes.description = draft.description;
-    const cents = Math.round(Number(draft.price) * 100);
-    if (!Number.isFinite(cents) || cents < 0) {
-      toast.error('Enter a valid price');
+    // Lenient: "$12.40", "12,40", "US $12.40" all mean 1240 cents. Empty means not known yet.
+    const cents = draft.price.trim() === '' ? 0 : parseMoney(draft.price);
+    if (cents === null) {
+      setCostError(true);
+      costRef.current?.focus();
       return;
     }
     if (cents !== product.supplierPriceCents) changes.supplier_price_cents = cents;
@@ -299,7 +304,33 @@ export function ProductReviewClient({ productId }: { productId: string }) {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label htmlFor="price" className="field-label">Supplier cost ({product.currency})</label>
-                    <input id="price" type="number" min="0" step="0.01" inputMode="decimal" className="field" value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} />
+                    <input
+                      ref={costRef}
+                      id="price"
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="0.00"
+                      className="field tabular-nums"
+                      value={draft.price}
+                      onChange={(e) => {
+                        setDraft({ ...draft, price: e.target.value });
+                        setCostError(false);
+                      }}
+                      onBlur={() => {
+                        if (draft.price.trim() === '') return;
+                        const cents = parseMoney(draft.price);
+                        if (cents === null) setCostError(true);
+                        else setDraft({ ...draft, price: formatMoneyInput(cents) });
+                      }}
+                      aria-invalid={costError}
+                      aria-describedby={costError ? 'price-error' : undefined}
+                    />
+                    {costError && (
+                      <p id="price-error" className="field-error" role="alert">
+                        Enter one amount, like 12.40. Currency symbols and commas are fine.
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label htmlFor="availability" className="field-label">Availability</label>
@@ -309,7 +340,7 @@ export function ProductReviewClient({ productId }: { productId: string }) {
                   </div>
                 </div>
                 <div className="flex justify-end gap-2">
-                  <button type="button" className="btn-secondary" onClick={() => { setDraft(toDraft(product)); setEditing(false); }}>
+                  <button type="button" className="btn-secondary" onClick={() => { setDraft(toDraft(product)); setCostError(false); setEditing(false); }}>
                     <RotateCcw className="h-4 w-4" /> Cancel
                   </button>
                   <button type="button" className="btn-primary" onClick={() => void saveEdits()} disabled={busy === 'save'}>

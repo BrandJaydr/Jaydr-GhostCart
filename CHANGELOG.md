@@ -2,6 +2,17 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-18 — Forgiving inputs (UI plan Phase B1–B2, branch `claude/island-ui-pages`, not yet merged)
+
+Links and prices are accepted the way people actually type or paste them.
+
+- Import link: a link without `https://` works (`a.aliexpress.com/_mKeMeJp`). So does a whole share message from the AliExpress app ("Check this out! US $12.40 | … https://a.aliexpress.com/…"): GhostCart picks out the link, drops punctuation stuck to the end, and shows the clean link when you leave the field. The supplier is still picked automatically from the link. Text with no link gets a plain message instead of the browser's "Please enter a URL".
+- The import API accepts the same input, so scripts and future integrations get the same leniency. Non-web links (`javascript:`, `ftp://`) are still refused.
+- Supplier cost (review page) and list price (listing draft) accept "$12.40", "US $12.40", "12.40 USD", "12,40 €", "1,234.50", "1.234,50" and "12". The field shows the clean amount ("12.40") when you leave it. Anything that isn't one amount (letters only, a range, two numbers, a negative) gets a message under the field, and Save puts the cursor back in it instead of sending anything.
+- Fields with a problem now get a red border, not only the red message under them.
+
+Verified: type check and lint clean, 321 unit tests pass (46 new for link and money parsing), production build OK. A new 18-step browser check covers the link field, the API, the cost field and the price field. The 20-step flow and command palette checks still pass.
+
 ## 2026-12-18 — De-slop pass (UI plan Phase A, branch `claude/island-ui-pages`, not yet merged)
 
 Cleanup of design habits that make an app look machine-made, following Phase A of `Docs/UI_TWEAK_PLAN.md`. No behaviour changes.

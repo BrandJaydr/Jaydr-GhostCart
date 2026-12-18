@@ -41,6 +41,8 @@ Mostly CSS and copy. About half a day. No behaviour changes.
 
 About a day. These change behaviour, so each gets a test.
 
+**B1 and B2 done (2026-12-18).** Parsing lives in `src/lib/input/forgiving.ts`, tested in `src/__tests__/lib/forgiving-input.test.ts`. Invalid fields also get a red border (`.field[aria-invalid='true']`).
+
 | # | Where | Today | Change | Cheat sheet |
 |---|---|---|---|---|
 | B1 | Import URL field | `type="url"` rejects `a.aliexpress.com/_mKeMeJp` (no `https://`) with a browser error | Accept it and add `https://`. Also trim pasted share text ("Check this out! https://…") down to the link | S2 #18 Postel; S3 #13 |

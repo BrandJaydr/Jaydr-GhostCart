@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CheckCircle2, FlaskConical, FileSpreadsheet, Loader2, Store, UploadCloud } from 'lucide-react';
+import { normalizeProductUrl } from '@/lib/input/forgiving';
 
 function suppliers(aliexpressApi: boolean) {
   return [
@@ -35,15 +36,15 @@ function suppliers(aliexpressApi: boolean) {
 
 /** Pick the supplier from a pasted link so users don't have to. */
 function detectSupplier(value: string): string | null {
-  try {
-    const host = new URL(value.trim()).hostname.toLowerCase();
-    if (/(^|\.)aliexpress\./.test(host)) return 'aliexpress';
-    if (value.trim().toLowerCase().split('?')[0].endsWith('.csv')) return 'csv';
-  } catch {
-    /* not a URL yet */
-  }
+  const link = normalizeProductUrl(value);
+  if (!link) return null;
+  const host = new URL(link).hostname.toLowerCase();
+  if (/(^|\.)aliexpress\./.test(host)) return 'aliexpress';
+  if (link.toLowerCase().split(/[?#]/)[0].endsWith('.csv')) return 'csv';
   return null;
 }
+
+const NOT_A_LINK = 'That doesn’t look like a product link. Paste the link from the supplier’s page or share button.';
 
 type Stage = 'idle' | 'importing' | 'queued';
 
@@ -68,16 +69,29 @@ export function ImportForm({ inline, aliexpressApi = false }: { inline: boolean;
     setError(null);
   };
 
+  /** Show the clean link once the field loses focus, so people see exactly what will be imported. */
+  const tidy = () => {
+    const link = normalizeProductUrl(url);
+    if (link && link !== url) setUrl(link);
+    if (!link && url.trim()) setError(NOT_A_LINK);
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setDuplicateUrl(null);
+    const link = normalizeProductUrl(url);
+    if (!link) {
+      setError(NOT_A_LINK);
+      return;
+    }
+    if (link !== url) setUrl(link);
     setStage('importing');
     try {
       const res = await fetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: url.trim(), supplierId, idempotencyKey: newKey() }),
+        body: JSON.stringify({ url: link, supplierId, idempotencyKey: newKey() }),
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok && body.data?.productId) {
@@ -89,10 +103,10 @@ export function ImportForm({ inline, aliexpressApi = false }: { inline: boolean;
         return;
       }
       if (res.status === 409) {
-        setDuplicateUrl(url.trim());
+        setDuplicateUrl(link);
         setError('You already imported this URL.');
       } else if (res.status === 400 && body.details?.url) {
-        setError('Enter a full link that starts with http:// or https://');
+        setError(NOT_A_LINK);
       } else {
         setError(body.error ?? 'The import failed. Try again in a moment.');
       }
@@ -163,17 +177,23 @@ export function ImportForm({ inline, aliexpressApi = false }: { inline: boolean;
         <input
           id="url"
           name="url"
-          type="url"
+          type="text"
           required
           inputMode="url"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           placeholder={SUPPLIERS.find((x) => x.id === supplierId)?.placeholder}
           className="field h-12 text-base"
           value={url}
           onChange={(e) => {
             setUrl(e.target.value);
+            if (error) setError(null);
             const detected = detectSupplier(e.target.value);
             if (detected) setSupplierId(detected);
           }}
+          onBlur={tidy}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? 'url-error' : 'url-hint'}
           disabled={busy}
@@ -185,7 +205,7 @@ export function ImportForm({ inline, aliexpressApi = false }: { inline: boolean;
           </p>
         ) : (
           <p id="url-hint" className="mt-2 text-xs text-muted-foreground">
-            No supplier link handy?{' '}
+            You can paste a whole share message. No supplier link handy?{' '}
             <button type="button" className="font-medium text-accent hover:underline" onClick={useSample}>
               Use a sample URL
             </button>

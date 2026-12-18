@@ -240,6 +240,10 @@
   .field:focus {
     border-color: var(--accent);
   }
+  /* A field with a problem is marked on the field itself, not only by the message under it. */
+  .field[aria-invalid='true'] {
+    @apply border-red-500 focus:ring-red-500/30 dark:border-red-400;
+  }
   .field-error {
     @apply mt-1.5 text-xs text-red-600 dark:text-red-400;
   }

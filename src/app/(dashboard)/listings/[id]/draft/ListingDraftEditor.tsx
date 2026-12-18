@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -15,6 +15,7 @@ import { StatusPill } from '@/components/ui/StatusPill';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { useToast } from '@/components/layout/ToastProvider';
 import { formatMoney, formatRelative, marketplaceName, markupPercent } from '@/lib/format';
+import { formatMoneyInput, parseMoney } from '@/lib/input/forgiving';
 
 interface Listing {
   id: string;
@@ -48,6 +49,8 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
+  const [priceError, setPriceError] = useState(false);
+  const priceRef = useRef<HTMLInputElement>(null);
   const [images, setImages] = useState<string[]>([]);
   const [busy, setBusy] = useState<null | 'save' | 'ready'>(null);
 
@@ -55,7 +58,8 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
     setListing(l);
     setTitle(l.title ?? '');
     setDescription(l.description ?? '');
-    setPrice(l.listPriceCents === null ? '' : (l.listPriceCents / 100).toFixed(2));
+    setPrice(formatMoneyInput(l.listPriceCents));
+    setPriceError(false);
     setImages(l.imageUrls ?? []);
   };
 
@@ -80,10 +84,9 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
     void load();
   }, [load]);
 
-  const priceCents = useMemo(() => {
-    const n = Number(price);
-    return price.trim() === '' || !Number.isFinite(n) || n < 0 ? null : Math.round(n * 100);
-  }, [price]);
+  // Lenient: "$24.99", "24,99", "24.99 USD" all mean 2499 cents.
+  const priceCents = useMemo(() => parseMoney(price), [price]);
+  const priceInvalid = price.trim() !== '' && priceCents === null;
 
   const dirty =
     listing !== null &&
@@ -98,8 +101,9 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
       toast.error('Add a title before saving');
       return;
     }
-    if (price.trim() !== '' && priceCents === null) {
-      toast.error('Enter a valid price');
+    if (priceInvalid) {
+      setPriceError(true);
+      priceRef.current?.focus();
       return;
     }
     setBusy(nextState === 'ready_for_review' ? 'ready' : 'save');
@@ -239,15 +243,30 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
             <div className="mt-4">
               <label htmlFor="price" className="field-label">List price ({currency})</label>
               <input
+                ref={priceRef}
                 id="price"
-                type="number"
-                min="0"
-                step="0.01"
+                type="text"
                 inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.00"
                 className="field h-12 text-lg font-semibold tabular-nums"
                 value={price}
-                onChange={(e) => setPrice(e.target.value)}
+                onChange={(e) => {
+                  setPrice(e.target.value);
+                  setPriceError(false);
+                }}
+                onBlur={() => {
+                  if (priceCents !== null) setPrice(formatMoneyInput(priceCents));
+                  else if (priceInvalid) setPriceError(true);
+                }}
+                aria-invalid={priceError}
+                aria-describedby={priceError ? 'price-error' : undefined}
               />
+              {priceError && (
+                <p id="price-error" className="field-error" role="alert">
+                  Enter one amount, like 24.99. Currency symbols and commas are fine.
+                </p>
+              )}
             </div>
             <dl className="mt-5 space-y-2.5 text-sm">
               <div className="flex justify-between"><dt className="text-muted-foreground">Supplier cost</dt><dd className="tabular-nums">{formatMoney(cost, currency)}</dd></div>
@@ -281,7 +300,7 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
                 Save &amp; mark ready
               </button>
             )}
-            {priceCents === null && !isReady && <p className="text-center text-xs text-muted-foreground">Set a price to mark it ready.</p>}
+            {price.trim() === '' && !isReady && <p className="text-center text-xs text-muted-foreground">Set a price to mark it ready.</p>}
             <p className="mt-2 text-center text-xs text-muted-foreground">
               Direct submission to eBay comes later. For now, export the CSV and upload it in eBay’s bulk listing tool.
             </p>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeProductUrl } from '@/lib/input/forgiving';
 
 // ─── Query Pagination & Filtering ─────────────────────────────────────────────
 
@@ -20,7 +21,14 @@ export const ListingListQuerySchema = z.object({
 // ─── Mutation Request Bodies ──────────────────────────────────────────────────
 
 export const ProductImportSchema = z.object({
-  url: z.string().url({ message: 'Must be a valid HTTP or HTTPS supplier URL' }),
+  // Accept the same forgiving input as the UI: share text, or a link without https://.
+  url: z.preprocess(
+    (v) => (typeof v === 'string' ? normalizeProductUrl(v) ?? v : v),
+    z
+      .string()
+      .url({ message: 'Must be a valid HTTP or HTTPS supplier URL' })
+      .refine((u) => /^https?:\/\//i.test(u), { message: 'Must be a valid HTTP or HTTPS supplier URL' }),
+  ),
   supplierId: z.string().min(1, { message: 'Supplier ID is required' }),
   idempotencyKey: z.string().min(1, { message: 'Idempotency key is required' }),
 });
