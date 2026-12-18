@@ -41,7 +41,7 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
 export function Sidebar({ workspaceName }: { workspaceName: string }) {
   const pathname = usePathname() ?? '';
   return (
-    <nav aria-label="Main" className="island flex h-full flex-col p-3">
+    <nav aria-label="Main" className="sticky top-3 flex h-[calc(100vh-1.5rem)] flex-col p-3 supports-[height:100dvh]:h-[calc(100dvh-1.5rem)]">
       <Link href="/dashboard" className="mb-4 flex items-center gap-3 rounded-xl px-2 py-2">
         <BrandMark />
         <span className="min-w-0">

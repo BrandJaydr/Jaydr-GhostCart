@@ -5,6 +5,16 @@ import { withTenant } from '@/lib/db/index';
 import { checkDuplicateSourceUrl } from '@/lib/api/idempotency';
 import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 import { InlineImportError, runInlineImport, shouldImportInline } from '@/lib/import/inline';
+import { canonicalProductUrl, productIdFromUrl } from '@/lib/adapters/aliexpress/link';
+
+/** Adapters store a canonical source URL; check duplicates against the same form. */
+function duplicateKeyUrl(url: string, supplierId: string): string {
+  if (supplierId === 'aliexpress') {
+    const id = productIdFromUrl(url);
+    if (id) return canonicalProductUrl(id);
+  }
+  return url;
+}
 
 /**
  * GET /api/products
@@ -128,7 +138,7 @@ export async function POST(req: NextRequest) {
   let isDuplicate: boolean;
   try {
     isDuplicate = await withTenant(tenantId, (client) =>
-      checkDuplicateSourceUrl(tenantId, url, client),
+      checkDuplicateSourceUrl(tenantId, duplicateKeyUrl(url, supplierId), client),
     );
   } catch (err) {
     console.error('[api/products] Duplicate check failed:', err);

@@ -1,4 +1,4 @@
-import {describe,it,expect,vi} from 'vitest';
+import {afterEach,describe,it,expect,vi} from 'vitest';
 import type {Job} from 'bullmq';
 
 const {mockAliExpressImport,mockDbQuery,mockClientQuery} = vi.hoisted(()=>({
@@ -46,7 +46,11 @@ import {getSupplierAdapter} from '../../lib/adapters/factory.js';
 import {aliexpressProductDetailFixture} from '../fixtures/aliexpress';
 
 describe('AliExpress product.import worker integration',()=>{
+  afterEach(()=>vi.unstubAllEnvs());
+
   it('routes a fixture-backed AliExpress job through the registered factory adapter',async()=>{
+    // API mode: without keys the adapter would read the live public product page.
+    for(const k of ['ALIEXPRESS_APP_KEY','ALIEXPRESS_APP_SECRET','ALIEXPRESS_ACCESS_TOKEN','ALIEXPRESS_REFRESH_TOKEN'])vi.stubEnv(k,'test-value');
     mockAliExpressImport.mockResolvedValue(aliexpressProductDetailFixture);
     mockClientQuery.mockResolvedValue({rows:[],rowCount:0});
     const url='https://www.aliexpress.com/item/1005007429636284.html';

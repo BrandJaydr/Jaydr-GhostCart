@@ -7,6 +7,7 @@ import { BrandMark } from './BrandMark';
 import { ThemeToggle } from './ThemeToggle';
 import { UserMenu, type ShellUser } from './UserMenu';
 import { routeTitle } from './nav';
+import { SearchTrigger } from './CommandPalette';
 
 /** Top bar: a translucent floating island above the page content. */
 export function TopNav({ user }: { user: ShellUser }) {
@@ -18,7 +19,10 @@ export function TopNav({ user }: { user: ShellUser }) {
       <Link href="/dashboard" className="lg:hidden" aria-label="GhostCart dashboard">
         <BrandMark size={32} />
       </Link>
-      <p className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight">{title}</p>
+      <p className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight md:flex-none md:max-w-[12rem] xl:max-w-xs">{title}</p>
+      <div className="flex justify-end md:flex-1 md:justify-center">
+        <SearchTrigger />
+      </div>
 
       {pathname !== '/import' && (
         <Link href="/import" className="btn-primary hidden h-10 sm:inline-flex">

@@ -10,6 +10,7 @@ import {
   ExternalLink,
   FileText,
   Gauge,
+  Layers,
   ImageOff,
   Loader2,
   Pencil,
@@ -21,8 +22,22 @@ import { StatusPill } from '@/components/ui/StatusPill';
 import { SafeImage } from '@/components/ui/SafeImage';
 import { useToast } from '@/components/layout/ToastProvider';
 import { formatMoney, formatRelative } from '@/lib/format';
+import type { CanonicalVariant } from '@/lib/types/canonical';
 
-type Product = CanonicalProduct & { reviewStatus?: string; normalizationCompleteness?: number | null };
+function formatVariantPriceRange(variants: CanonicalVariant[], currency: string): string {
+  const prices = variants.map((v) => v.priceCents).filter((p): p is number => p !== null);
+  if (prices.length === 0) return 'Prices not reported';
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  return min === max ? formatMoney(min, currency) : `${formatMoney(min, currency)} – ${formatMoney(max, currency)}`;
+}
+
+type Product = CanonicalProduct & {
+  reviewStatus?: string;
+  normalizationCompleteness?: number | null;
+  supplierName?: string | null;
+  supplierAdapter?: string | null;
+};
 
 const AVAILABILITY = [
   { value: 'in_stock', label: 'In stock' },
@@ -177,6 +192,9 @@ export function ProductReviewClient({ productId }: { productId: string }) {
     ? Math.round((confidence.reduce((a, c) => a + (c.score ?? 0), 0) / confidence.length) * 100)
     : null;
   const warnings = confidence.flatMap((c) => (c.warnings ?? []).map((w) => ({ field: c.field, text: w })));
+  const variants = product.variants ?? [];
+  const optionNames = [...new Set(variants.flatMap((v) => Object.keys(v.options ?? {})))];
+  const linkOnlyImport = product.supplierAdapter === 'aliexpress' && confidence.some((c) => c.field === 'variations' && c.score < 0.5);
 
   return (
     <div className="space-y-3">
@@ -188,7 +206,10 @@ export function ProductReviewClient({ productId }: { productId: string }) {
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-balance">{product.title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <StatusPill status={status} />
+            {product.supplierName && <span>{product.supplierName} ·</span>}
             <span>Imported {formatRelative(product.importedAt)}</span>
+            <span>· {images.length} {images.length === 1 ? 'image' : 'images'}</span>
+            {variants.length > 0 && <span>· {variants.length} variations</span>}
             {product.identifiers?.sku && <span>· SKU {String(product.identifiers.sku)}</span>}
           </div>
         </div>
@@ -207,7 +228,7 @@ export function ProductReviewClient({ productId }: { productId: string }) {
             )}
           </div>
           {images.length > 1 && (
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
               {images.map((src, i) => (
                 <button
                   key={src}
@@ -271,7 +292,15 @@ export function ProductReviewClient({ productId }: { productId: string }) {
               <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
                 <div>
                   <dt className="text-xs text-muted-foreground">Supplier cost</dt>
-                  <dd className="mt-0.5 text-xl font-semibold tabular-nums">{formatMoney(product.supplierPriceCents, product.currency)}</dd>
+                  {product.supplierPriceCents > 0 ? (
+                    <dd className="mt-0.5 text-xl font-semibold tabular-nums">{formatMoney(product.supplierPriceCents, product.currency)}</dd>
+                  ) : (
+                    <dd className="mt-0.5">
+                      <button type="button" onClick={() => setEditing(true)} className="text-base font-semibold text-amber-700 hover:underline dark:text-amber-300">
+                        Cost needed — add it
+                      </button>
+                    </dd>
+                  )}
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">Availability</dt>
@@ -329,6 +358,56 @@ export function ProductReviewClient({ productId }: { productId: string }) {
           </section>
         </div>
       </div>
+
+      {/* Variations island */}
+      <section aria-label="Variations" className="widget">
+        <div className="flex items-center justify-between gap-3">
+          <p className="widget-title"><span className="icon-chip"><Layers className="h-4 w-4" /></span>Variations
+            {variants.length > 0 && <span className="font-normal text-muted-foreground">({variants.length})</span>}
+          </p>
+          {variants.length > 0 && (
+            <span className="text-xs text-muted-foreground">
+              {formatVariantPriceRange(variants, product.currency)}
+            </span>
+          )}
+        </div>
+        {variants.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {linkOnlyImport
+              ? 'Variations, prices and stock aren’t on AliExpress’s public page. Add AliExpress API keys (see DEPLOY.md) and re-import to bring in every variation.'
+              : 'This product has a single variation.'}
+          </p>
+        ) : (
+          <div className="mt-3 -mx-1 overflow-x-auto">
+            <table className="w-full min-w-[520px] text-sm">
+              <thead>
+                <tr className="text-left text-xs text-muted-foreground">
+                  <th scope="col" className="px-1 py-2 font-medium">Image</th>
+                  {optionNames.map((name) => <th key={name} scope="col" className="px-2 py-2 font-medium">{name}</th>)}
+                  <th scope="col" className="px-2 py-2 font-medium">SKU</th>
+                  <th scope="col" className="px-2 py-2 text-right font-medium">Cost</th>
+                  <th scope="col" className="px-2 py-2 text-right font-medium">Stock</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--island-border)]">
+                {variants.map((v) => (
+                  <tr key={v.sku}>
+                    <td className="px-1 py-2">
+                      <SafeImage src={v.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" style={{ width: 40, height: 40 }} />
+                    </td>
+                    {optionNames.map((name) => <td key={name} className="px-2 py-2">{v.options?.[name] ?? '—'}</td>)}
+                    <td className="max-w-[10rem] truncate px-2 py-2 font-mono text-xs text-muted-foreground" title={v.sku}>{v.sku}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{v.priceCents === null ? '—' : formatMoney(v.priceCents, v.currency)}</td>
+                    <td className={`px-2 py-2 text-right tabular-nums ${v.stock === 0 ? 'text-red-600 dark:text-red-400' : ''}`}>
+                      {v.stock === null ? '—' : v.stock === 0 ? 'Sold out' : v.stock}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       {/* Decision bar: a floating island that stays in reach. */}
       <section

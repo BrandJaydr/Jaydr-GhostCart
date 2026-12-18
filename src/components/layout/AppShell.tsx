@@ -1,4 +1,5 @@
 import { MobileDock, Sidebar } from './Sidebar';
+import { CommandPalette } from './CommandPalette';
 import { TopNav } from './TopNav';
 import type { ShellUser } from './UserMenu';
 
@@ -15,7 +16,9 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
       >
         Skip to content
       </a>
-      <aside className="sticky top-3 hidden h-[calc(100vh-1.5rem)] w-64 shrink-0 lg:block">
+      {/* The island spans the full page height (same length on every page and
+          theme); its contents stay pinned to the viewport while scrolling. */}
+      <aside className="island hidden min-h-[calc(100dvh-1.5rem)] w-64 shrink-0 lg:block">
         <Sidebar workspaceName={user.workspaceName} />
       </aside>
 
@@ -27,6 +30,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
       </div>
 
       <MobileDock />
+      <CommandPalette />
     </div>
   );
 }

@@ -1,6 +1,65 @@
 import { randomUUID } from 'node:crypto';
 import { db, setTenantContextOn } from '../db/index';
-import type { CanonicalProduct } from '../types/canonical';
+import type { CanonicalProduct, CanonicalVariant } from '../types/canonical';
+import type { PoolClient } from 'pg';
+
+const SUPPLIER_NAMES: Record<string, string> = {
+  mock: 'Demo Supplier',
+  csv: 'CSV Feed',
+  aliexpress: 'AliExpress',
+};
+
+/** Resolve (or create) the tenant's suppliers row for an adapter id. */
+async function resolveSupplierRow(client: PoolClient, tenantId: string, adapterId: string): Promise<string | null> {
+  const existing = await client.query(
+    `SELECT id FROM suppliers WHERE tenant_id = $1 AND adapter_id = $2 LIMIT 1`,
+    [tenantId, adapterId],
+  );
+  if (existing.rows[0]?.id) return existing.rows[0].id as string;
+  const created = await client.query(
+    `INSERT INTO suppliers (tenant_id, adapter_id, name, config)
+     VALUES ($1, $2, $3, '{}'::jsonb)
+     ON CONFLICT (tenant_id, adapter_id) DO NOTHING
+     RETURNING id`,
+    [tenantId, adapterId, SUPPLIER_NAMES[adapterId] ?? adapterId],
+  );
+  return (created.rows[0]?.id as string | undefined) ?? null;
+}
+
+/**
+ * Replace a product's variations with the freshly imported set.
+ * Re-imports refresh price/stock; SKUs no longer offered are removed.
+ */
+export async function replaceVariants(
+  client: Pick<PoolClient, 'query'>,
+  tenantId: string,
+  productId: string,
+  variants: CanonicalVariant[],
+): Promise<void> {
+  await client.query(`DELETE FROM product_variants WHERE tenant_id = $1 AND product_id = $2`, [tenantId, productId]);
+  const seen = new Set<string>();
+  let position = 0;
+  for (const v of variants) {
+    if (!v.sku || seen.has(v.sku)) continue;
+    seen.add(v.sku);
+    await client.query(
+      `INSERT INTO product_variants
+         (tenant_id, product_id, position, sku, options, price_cents, currency, stock, image_url)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9)`,
+      [
+        tenantId,
+        productId,
+        position++,
+        v.sku,
+        JSON.stringify(v.options ?? {}),
+        v.priceCents,
+        (v.currency || 'USD').slice(0, 3).toUpperCase(),
+        v.stock,
+        v.imageUrl,
+      ],
+    );
+  }
+}
 
 /**
  * Persist a normalized CanonicalProduct (products, product_sources, jobs,
@@ -83,11 +142,7 @@ export async function persistImport(
     // product_sources (raw_source_metadata preserved). The canonical supplierId
     // is the adapterId (text); resolve the UUID suppliers row by adapter_id.
     // Never fail the whole import for traceability.
-    const supplierRes = await client.query(
-      `SELECT id FROM suppliers WHERE tenant_id = $1 AND adapter_id = $2 LIMIT 1`,
-      [product.tenantId, product.supplierId],
-    );
-    const supplierId = supplierRes.rows[0]?.id ?? null;
+    const supplierId = await resolveSupplierRow(client, product.tenantId, product.supplierId);
 
     // ON CONFLICT (tenant_id, source_url) updates the existing row and keeps its original
     // id; read back the true id so product_sources references the right product.
@@ -95,7 +150,9 @@ export async function persistImport(
       `SELECT id FROM products WHERE tenant_id = $1 AND source_url = $2 LIMIT 1`,
       [product.tenantId, product.sourceUrl],
     );
-    const persistedProductId = productRow.rows[0]?.id ?? productId;
+    const persistedProductId: string = productRow.rows[0]?.id ?? productId;
+
+    await replaceVariants(client, product.tenantId, persistedProductId, product.variants ?? []);
 
     if (supplierId) {
       await client.query(
@@ -125,7 +182,7 @@ export async function persistImport(
         product.tenantId,
         JSON.stringify({
           jobId: ctx.jobId,
-          productId,
+          productId: persistedProductId,
           url: product.sourceUrl,
           supplierId: product.supplierId,
         }),
@@ -140,8 +197,13 @@ export async function persistImport(
        VALUES ($1, NULL, 'product.imported', 'products', $2, $3, now())`,
       [
         product.tenantId,
-        productId,
-        JSON.stringify({ url: product.sourceUrl, supplierId: product.supplierId }),
+        persistedProductId,
+        JSON.stringify({
+          url: product.sourceUrl,
+          supplierId: product.supplierId,
+          variants: product.variants?.length ?? 0,
+          images: (product.primaryImageUrl ? 1 : 0) + product.additionalImageUrls.length,
+        }),
       ],
     );
 

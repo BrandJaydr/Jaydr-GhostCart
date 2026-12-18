@@ -2,6 +2,38 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-18 — AliExpress link import, command palette, Products page (branch `claude/island-ui-pages`, not yet merged)
+
+**What testers can now do:** paste an AliExpress link, including a short `a.aliexpress.com` share link, and get the product with its photos. With AliExpress API keys, they also get every variation with its price, stock and photo. They can press ⌘K / Ctrl+K anywhere to search and jump.
+
+Import
+- AliExpress links of every kind now work: full, mobile, regional (`aliexpress.us`) and short share links. Share links are followed to the product, and every product is stored under one canonical link, so the same product pasted twice is refreshed, not duplicated.
+- Without API keys, a link imports the title and the full photo gallery from the public product page. Price, variations, stock and description need the official API, because AliExpress serves them from a bot-protected endpoint. The review page says so, and GhostCart does not try to get past AliExpress's checks. When AliExpress asks for a verification check, the import says to wait a minute and try again.
+- With API keys, an import keeps every variation: its options (e.g. Color, Size), SKU, price, stock and photo. Photo lists that AliExpress sends as one `;`-joined string are split correctly. Placeholder keys copied from `.env.example` no longer count as configured.
+- New `product_variants` table with workspace row-level security (migration 0023). Each import or re-import replaces a product's variations. AliExpress is added as a supplier for every workspace.
+- Fixed: re-importing a product recorded the job and audit entries against a random id instead of the product's real one.
+- The Import page picks the supplier automatically from a pasted link.
+
+Review page
+- Shows the supplier, photo count and variation count, and a new Variations widget (photo, options, SKU, cost, stock / sold out). The thumbnail strip wraps instead of overflowing.
+
+Products page
+- Status tabs show counts. Search covers title, SKU and link, and there is a sort menu. Results are paginated (24 per page) instead of stopping silently at 100.
+- Cards show photo and variation counts, and "Cost needed" instead of $0.00 when the cost is unknown. The supplier shown is the latest source, not an arbitrary one.
+- Removed the duplicate "Import product" button on desktop (the top bar has it). On phones, the filter tabs scroll sideways instead of wrapping.
+
+Command palette (restored)
+- The top bar has a "Search or jump to…" box again. ⌘K / Ctrl+K or "/" opens a palette that searches products and listings, jumps to pages, and runs actions (import, review pending, export CSV, switch theme, sign out). New `GET /api/search`, scoped to the caller's workspace.
+
+Layout
+- The sidebar now runs the full page height in both themes. Measured at the same window size, the two themes were already identical; the difference came from comparing a full-page screenshot.
+
+Docs
+- `Docs/EBAY_LISTING_FIELDS_PLAN.md`: what eBay's bulk upload needs compared with what a draft has (11 required fields missing), and a four-phase build plan.
+- `DEPLOY.md`: AliExpress with and without API keys. GC-204 (variation gap) marked resolved.
+
+Verified: type check and lint clean, 275 unit tests pass (39 new), production build OK, the 20-step browser flow passes, command palette checks pass, a live import of `https://a.aliexpress.com/_mKeMeJp` through the UI (5 photos, then re-imported into the same product), and row-level security on `product_variants` checked with the restricted app login.
+
 ## 2026-12-18 — Island UI, working pilot flow, free deploy path (branch `claude/island-ui-deploy`, not yet merged)
 
 **What testers can now do:** sign in → dashboard → import → review → listing draft → CSV export, on a free Vercel + Supabase setup (see `DEPLOY.md`).

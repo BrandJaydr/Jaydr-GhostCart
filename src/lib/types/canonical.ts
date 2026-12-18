@@ -43,6 +43,25 @@ export interface CorrectionEntry {
   correctedBy: string;
 }
 
+/**
+ * One purchasable variation of a product (e.g. Color=Black, Size=M).
+ * Prices are in minor units; null means the supplier did not report it.
+ */
+export interface CanonicalVariant {
+  /** Supplier SKU identifier (stable per variation) */
+  sku: string;
+  /** Option name → value, in the supplier's display order */
+  options: Record<string, string>;
+  /** Supplier price for this variation in minor units, if known */
+  priceCents: number | null;
+  /** Currency code (ISO 4217) */
+  currency: string;
+  /** Units available, if the supplier reports stock */
+  stock: number | null;
+  /** Variation-specific image (e.g. the colour swatch photo) */
+  imageUrl: string | null;
+}
+
 /** Canonical product model — normalized from any supplier adapter */
 export interface CanonicalProduct {
   /** Internal GhostCart product ID (UUID) */
@@ -85,6 +104,8 @@ export interface CanonicalProduct {
   importDurationMs?: number | null;
   /** Normalization completeness score 0..1 (migration 0005 instrumentation) */
   normalizationCompleteness?: number | null;
+  /** Purchasable variations (migration 0023). Empty/absent = single-variation product. */
+  variants?: CanonicalVariant[];
 }
 
 // ─── Listing Domain ───────────────────────────────────────────────────────────

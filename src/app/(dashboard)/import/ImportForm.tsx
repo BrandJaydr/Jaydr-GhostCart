@@ -5,26 +5,45 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CheckCircle2, FileSpreadsheet, Link2, Loader2, Sparkles, Store, UploadCloud } from 'lucide-react';
 
-const SUPPLIERS = [
-  {
-    id: 'mock',
-    name: 'Demo supplier',
-    description: 'Sample catalog — any URL works. Best for trying the flow.',
-    icon: Sparkles,
-  },
-  {
-    id: 'csv',
-    name: 'CSV feed',
-    description: 'A public CSV catalog URL with title, price and image columns.',
-    icon: FileSpreadsheet,
-  },
-  {
-    id: 'aliexpress',
-    name: 'AliExpress',
-    description: 'Needs AliExpress API keys configured on the server.',
-    icon: Store,
-  },
-] as const;
+function suppliers(aliexpressApi: boolean) {
+  return [
+    {
+      id: 'mock',
+      name: 'Demo supplier',
+      description: 'Sample catalog — any URL works. Best for trying the flow.',
+      placeholder: 'https://supplier.example/products/12345',
+      icon: Sparkles,
+    },
+    {
+      id: 'csv',
+      name: 'CSV feed',
+      description: 'A public CSV catalog URL with title, price and image columns.',
+      placeholder: 'https://example.com/catalog.csv',
+      icon: FileSpreadsheet,
+    },
+    {
+      id: 'aliexpress',
+      name: 'AliExpress',
+      description: aliexpressApi
+        ? 'Any product or share link. Imports every variation with price, stock and images.'
+        : 'Any product or share link. Imports the title and all images; prices and variations need API keys.',
+      placeholder: 'https://a.aliexpress.com/_… or https://www.aliexpress.com/item/….html',
+      icon: Store,
+    },
+  ] as const;
+}
+
+/** Pick the supplier from a pasted link so users don't have to. */
+function detectSupplier(value: string): string | null {
+  try {
+    const host = new URL(value.trim()).hostname.toLowerCase();
+    if (/(^|\.)aliexpress\./.test(host)) return 'aliexpress';
+    if (value.trim().toLowerCase().split('?')[0].endsWith('.csv')) return 'csv';
+  } catch {
+    /* not a URL yet */
+  }
+  return null;
+}
 
 type Stage = 'idle' | 'importing' | 'queued';
 
@@ -34,8 +53,9 @@ function newKey(): string {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function ImportForm({ inline }: { inline: boolean }) {
+export function ImportForm({ inline, aliexpressApi = false }: { inline: boolean; aliexpressApi?: boolean }) {
   const router = useRouter();
+  const SUPPLIERS = suppliers(aliexpressApi);
   const [supplierId, setSupplierId] = useState<string>('mock');
   const [url, setUrl] = useState('');
   const [stage, setStage] = useState<Stage>('idle');
@@ -146,10 +166,14 @@ export function ImportForm({ inline }: { inline: boolean }) {
           type="url"
           required
           inputMode="url"
-          placeholder="https://supplier.example/products/12345"
+          placeholder={SUPPLIERS.find((x) => x.id === supplierId)?.placeholder}
           className="field h-12 text-base"
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            const detected = detectSupplier(e.target.value);
+            if (detected) setSupplierId(detected);
+          }}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? 'url-error' : 'url-hint'}
           disabled={busy}
@@ -174,7 +198,7 @@ export function ImportForm({ inline }: { inline: boolean }) {
           </p>
           <button type="submit" className="btn-primary h-11 px-6" disabled={busy || !url.trim()}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-            {busy ? 'Importing…' : 'Import product'}
+            {busy ? (supplierId === 'aliexpress' ? 'Fetching from AliExpress…' : 'Importing…') : 'Import product'}
           </button>
         </div>
       </div>

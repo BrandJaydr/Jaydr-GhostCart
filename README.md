@@ -25,7 +25,7 @@ To ensure reliability, security, and policy compliance, GhostCart follows a **Mo
 
 **Current Status: Stages 2–4 verified complete; Stage 5 open**
 
-Stages 2–4 are implemented and were verified against the code (2026-08); `tasks/todo.md` was synced to match (it was previously stale). This includes real supplier import pipelines (CSV, eBay), enhanced database features (22 migrations, 0001–0022), and enterprise-grade capabilities including:
+Stages 2–4 are implemented and were verified against the code (2026-08); `tasks/todo.md` was synced to match (it was previously stale). This includes real supplier import pipelines (CSV, eBay), enhanced database features (23 migrations, 0001–0023), and enterprise-grade capabilities including:
 - Real supplier adapter implementations (CSV, eBay)
 - Stock/price refresh system with change detection
 - Margin calculation and repricing systems
@@ -86,7 +86,7 @@ Next.js Web & API Server ───► PostgreSQL (Source of Truth, Row-Level Sec
 ```
 
 - **Frontend & API:** React / Next.js (TypeScript)
-- **Database:** PostgreSQL (Multi-tenant, audit records, job state, 22 migrations)
+- **Database:** PostgreSQL (Multi-tenant, audit records, job state, 23 migrations)
 - **Asynchronous Tasks:** Durable job queue with worker process (import + refresh workers)
 - **AI Services:** Ollama/VLLM integration for listing optimization
 - **Containerization:** Docker & Docker Compose

@@ -31,7 +31,7 @@ Expect about 20 minutes. You need Node 20+, a GitHub account, and the repo pushe
 npm ci
 export DATABASE_SSL=true
 export DATABASE_URL='postgresql://postgres.<project-ref>:<db-password>@aws-0-<region>.pooler.supabase.com:5432/postgres'
-npm run db:migrate          # applies 0001 … 0022
+npm run db:migrate          # applies 0001 … 0023
 ```
 
 ## 3. Create a login role for the app (important for tenant isolation)
@@ -82,14 +82,14 @@ You can also let testers sign up themselves with an invite code (step 5, `SIGNUP
 
 3. Click **Deploy**. When it finishes, open the URL, sign in, and run the flow.
 
-Redis, eBay, AliExpress and AI keys are **not** needed for the pilot.
+Redis, eBay, AliExpress and AI keys are **not** needed for the pilot. AliExpress links still import a product's title and photos without keys (see Notes and limits).
 
 ## 6. What testers can do
 
 1. **Sign in** (or **Create workspace** with the invite code).
 2. **Dashboard**: stat widgets, a 14-day import chart, the pipeline, recent activity.
-3. **Import**: pick *Demo supplier*, then click *Use a sample URL* (or paste any URL). The demo supplier returns a realistic product picked deterministically from the URL.
-4. **Review**: edit title, description, cost and availability, then **Approve**.
+3. **Import**: paste an AliExpress link (full or a short `a.aliexpress.com` share link) and the AliExpress supplier is picked for you. Or pick *Demo supplier* and click *Use a sample URL*: it returns a realistic product picked deterministically from the URL.
+4. **Review**: see the photos and variations, edit title, description, cost and availability, then **Approve**.
 5. **Create listing draft**: prefilled title, description, images and a suggested price, with live profit and fee estimates. **Save & mark ready**.
 6. **Export CSV** from the draft or from Listings (all listings), ready for eBay's bulk upload tool.
 
@@ -98,7 +98,9 @@ Light/dark/system theme is in the top bar. Sign out is in the avatar menu.
 ## Notes and limits
 
 - **Free tier pauses**: Supabase pauses free projects after about a week with no activity. Click *Restore* in the dashboard if testers report the app can't reach the database.
-- **Real suppliers**: the *AliExpress* option needs API keys. *CSV feed* needs `CSV_FEED_URL`. Use the demo supplier for testing.
+- **AliExpress without API keys**: a pasted link imports the **title and the full photo gallery** from the public product page. AliExpress loads price, variations, stock and description from a bot-protected endpoint, so those stay empty and the review page asks the tester to enter the cost. GhostCart does not try to get past AliExpress's checks. If AliExpress answers with a verification check (it does after several requests in a row), the import says so; waiting a minute usually clears it.
+- **AliExpress with API keys** (full import: every variation with its price, stock and photo, plus description): create an app in the AliExpress Open Platform (Dropshipping), then set `ALIEXPRESS_APP_KEY`, `ALIEXPRESS_APP_SECRET`, `ALIEXPRESS_ACCESS_TOKEN` and `ALIEXPRESS_REFRESH_TOKEN`. Placeholder values copied from `.env.example` count as unset. Re-import a link to fill in a product imported earlier without keys.
+- **CSV feed** needs `CSV_FEED_URL`. The demo supplier needs nothing.
 - **Login lockout**: 10 failed attempts for one email within 15 minutes blocks that email temporarily (per server instance).
 - **Going beyond the pilot**: switch `IMPORT_MODE` off and run `npm run worker` with a `REDIS_URL` to use the durable BullMQ queue.
 
