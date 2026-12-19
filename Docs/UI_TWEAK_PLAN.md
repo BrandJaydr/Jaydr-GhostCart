@@ -82,15 +82,62 @@ About half a day. Everything under 200 ms, ease-out, and off under reduced motio
 
 ## Phase E — Flow and structure
 
-These overlap with feature work, so they're listed for planning rather than as quick tweaks.
+Phases A–D polished individual screens. Phase E is about **the path through the app**: how much a person has to choose, type and remember between "I found a product" and "it's on eBay". Each item has the idea behind it, what it means here, and how we'd check it.
 
-| # | Where | Change | Cheat sheet |
-|---|---|---|---|
-| E1 | Sidebar "Coming next" (Jobs, Repricing, Settings) | Three items that do nothing add choices without value. Fold them into one muted "Coming soon" line, or hide them until they ship. Settings comes back with listing defaults | S2 #15 Hick; S3 Occam |
-| E2 | Listing draft | Pre-fill category, condition, policies, handling time and location from workspace defaults (Phase 1 of `EBAY_LISTING_FIELDS_PLAN.md`), so testers don't type the same values every time | S3 Tesler |
-| E3 | Dashboard | A "Pick up where you left off" row: the oldest product still waiting for review and the newest unfinished draft | S3 Zeigarnik, serial position |
-| E4 | After "Save & mark ready" | A clear finish: "Ready for eBay", with the **Export CSV** button as the single primary action | S3 peak-end |
-| E5 | 1024–1279 px wide screens | Optionally collapse the sidebar to an icon rail, so tables get room. Keep the floating island at 1280 px and up, and the bottom dock on phones | S10 #4, #5, #8 |
+| # | Where | Change | Idea | Status |
+|---|---|---|---|---|
+| E1 | Sidebar | Show only what works. Settings is now a real page under "Workspace". Fold Jobs and Repricing into one muted "Coming soon" line, or hide them until they ship | Hick's law; Occam's razor | Half done (Settings, 2026-12-19) |
+| E2 | Listing draft | Pre-fill category, condition, policies, handling time and location from workspace defaults | Tesler's law | **Done** (eBay fields Phase 1, 2026-12-19) |
+| E3 | Dashboard | "Pick up where you left off": the oldest product waiting for review, the newest unfinished draft, and (after account sync) the listing that needs attention | Zeigarnik effect; serial position | Planned |
+| E4 | After "Save & mark ready" | A clear finish: "Ready for eBay", with **Export eBay CSV** as the only primary button | Peak-end rule; goal gradient | Planned |
+| E5 | 1024–1279 px screens | Collapse the sidebar to an icon rail so tables and the draft's two columns get room. Keep the floating island at 1280 px and up, and the bottom dock on phones | Responsive density; Fitts's law | Optional |
+
+### The ideas, in plain terms
+
+**E1. Hick's law and Occam's razor: fewer choices, faster decisions.**
+- Hick's law says the time to decide grows with the number of options. Every menu item is read, even the greyed-out ones.
+- Two "Soon" items under "Coming next" are still read and still look clickable. They also say "this app is unfinished" on every screen.
+- Occam's razor, as a design rule: don't add anything that doesn't do work.
+- So the sidebar shows the workflow (Dashboard → Import → Products → Listings), then Settings, and nothing else. Future features can sit behind a single quiet "Coming soon" line or appear when they ship.
+- How we'd check: testers find Settings without help, and nobody clicks a dead item. Today the "Soon" items are blocked with a tooltip, so a click there means the label misled them.
+
+**E2. Tesler's law (conservation of complexity): someone has to carry the complexity, so let the software carry it.**
+- eBay needs about a dozen fields on every listing: category, condition, policies, handling time, location and so on.
+- That complexity can't be removed, only moved. Without defaults, the seller types the same eight values on every draft.
+- With workspace defaults, they type them once and GhostCart carries them. That's what Settings → Listing defaults now does.
+- Item specifics follow the same idea: Brand / MPN / Color are pre-filled from the supplier, so the seller only corrects them.
+- How we'd check: the number of fields a tester touches on a second draft (target: price and maybe the title).
+
+**E3. Zeigarnik effect and serial position: unfinished work pulls people back, and the first and last things on a screen are remembered.**
+- People remember interrupted tasks better than finished ones, and they want to close them. The Zeigarnik effect is why a "continue where you left off" row works.
+- Serial position: the first and last items in a list get the most attention. So the dashboard's top row should be the next action, not a vanity number.
+- The row would show at most three cards:
+  - "3 products waiting for review", which opens the oldest;
+  - "Draft: *Clear phone case*, 2 fields left", which opens it;
+  - after account sync, "*Leather wallet* has 14 watchers and no sales", which opens it.
+- How we'd check: testers start their next task from that row instead of from the sidebar.
+
+**E4. Peak-end rule and goal gradient: people judge an experience by its best moment and its ending, and they speed up as the finish gets close.**
+- Today, marking a draft ready ends with a small toast and the page looks the same. The ending is flat.
+- The change: after "Save & mark ready", the checklist widget becomes a clear finish state:
+  - a big tick and "Ready for eBay";
+  - one primary button, **Export eBay CSV**;
+  - a one-line reminder of where to upload it in Seller Hub.
+- Goal gradient is why the checklist already counts down ("2 of 12 still to do"). Showing progress makes people finish.
+- How we'd check: testers export right after marking ready, without hunting for the export button in the header.
+
+**E5. Responsive density and Fitts's law: use the space the screen has, and keep frequent targets big and close.**
+- Between 1024 and 1279 px the 240 px sidebar takes a large share of the width, which squeezes the draft's two columns and the products grid.
+- An icon rail (about 72 px, labels in tooltips) gives that width back.
+- Fitts's law says bigger, closer targets are faster to hit. The rail icons stay 44 px, and the primary actions stay where they are.
+- Optional, because it only matters on laptop-width screens. Worth doing if testers use 13-inch laptops.
+
+### Order
+
+1. E4, because it's the end of the flow testers are piloting now. Small: one widget state.
+2. E1, the rest of it. Tiny.
+3. E3, after the eBay account sync, so the third card has real data.
+4. E5, only if testers report cramped screens.
 
 ## Not adopting (and why)
 

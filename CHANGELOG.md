@@ -2,6 +2,11 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-19 — Plans: eBay account sync and Phase E (docs only)
+
+- New `Docs/EBAY_ACCOUNT_SYNC_PLAN.md`. GhostCart doesn't read the seller's eBay account yet: it connects, publishes and exports. The plan covers how to show active, sold and unsold listings with watchers, views, impressions, click-through, conversion and sales: which eBay API supplies each value, new tables, a "Sync now" button that works without the worker, and the screens. It also lists what's needed from the owner (eBay sandbox keys and a test seller account).
+- `Docs/UI_TWEAK_PLAN.md` Phase E now explains the idea behind each item (Hick's law, Tesler's law, Zeigarnik effect, peak-end rule, Fitts's law), what's done and the suggested order.
+
 ## 2026-12-19 — eBay listing fields (Phase 1 of `Docs/EBAY_LISTING_FIELDS_PLAN.md`, branch `claude/island-ui-pages`, not yet merged)
 
 A listing draft now holds everything eBay's bulk upload needs, and the exported file uploads without editing it in a spreadsheet first.
