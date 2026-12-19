@@ -2,6 +2,16 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-19 — Motion with a purpose (UI plan Phase D, branch `claude/island-ui-pages`, not yet merged)
+
+- Pop-up notices slide in from the right (150 ms) and slide back out (120 ms) when closed or timed out, instead of blinking on and off.
+- Sign-in: a wrong email or password gives the form one short shake (250 ms) next to the error message, so it's noticed at a glance.
+- Review page: after Approve or Reject, the status badge and the message in the bottom bar fade to the new state rather than snapping.
+- The command palette stays instant on purpose.
+- Everything is switched off for people who set "reduce motion" on their device.
+
+Verified: type check and lint clean, production build OK. A new browser check covers the shake (and that it's cut short under reduced motion), toast in and out, and the review-bar update. The 20-step flow, command palette, forgiving inputs and Phase B checks still pass.
+
 ## 2026-12-19 — Type and colour (UI plan Phase C, branch `claude/island-ui-pages`, not yet merged)
 
 - Font: the app now ships the Geist typeface with the app itself (the `geist` package, no outside font request). Before, the CSS asked for Inter but never loaded it, so each device fell back to its own system font. Every device now looks the same. SKUs use Geist Mono.

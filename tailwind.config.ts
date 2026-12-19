@@ -50,6 +50,24 @@ const config: Config = {
       spacing: theme.spacing,
       borderRadius: theme.borderRadius,
       boxShadow: theme.shadows,
+      // Motion (UI plan Phase D): short, ease-out, and switched off by the global
+      // prefers-reduced-motion rule in globals.css.
+      keyframes: {
+        'toast-in': { from: { opacity: '0', transform: 'translateX(16px)' }, to: { opacity: '1', transform: 'none' } },
+        'toast-out': { from: { opacity: '1', transform: 'none' }, to: { opacity: '0', transform: 'translateX(16px)' } },
+        shake: {
+          '0%, 100%': { transform: 'translateX(0)' },
+          '20%, 60%': { transform: 'translateX(-6px)' },
+          '40%, 80%': { transform: 'translateX(6px)' },
+        },
+        'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
+      },
+      animation: {
+        'toast-in': 'toast-in 150ms ease-out',
+        'toast-out': 'toast-out 120ms ease-in forwards',
+        shake: 'shake 250ms ease-out',
+        'fade-in': 'fade-in 180ms ease-out',
+      },
       // Tighter line-height on the large sizes used for headings and big numbers.
       fontSize: {
         xl: ['1.25rem', { lineHeight: '1.6rem' }],

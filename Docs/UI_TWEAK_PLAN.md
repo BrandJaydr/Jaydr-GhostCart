@@ -71,6 +71,8 @@ About half a day. Global, so it needs before/after screenshots in both themes.
 
 About half a day. Everything under 200 ms, ease-out, and off under reduced motion.
 
+**Done (2026-12-19).** Keyframes live in `tailwind.config.ts` (`toast-in`, `toast-out`, `shake`, `fade-in`). D1: `ToastProvider` marks a toast as leaving and removes it 120 ms later. D2: `SignInForm` adds `animate-shake` on a failed sign-in and clears it on `animationend`. D3: the status pill and the decision-bar message are keyed on the status, so they fade in (180 ms) when it changes. D4: the palette is untouched. The existing global `prefers-reduced-motion` rule cuts all of these to almost nothing.
+
 | # | Where | Change | Cheat sheet |
 |---|---|---|---|
 | D1 | Toasts | Slide and fade in (150 ms) and out (120 ms). Today they appear and disappear instantly | S2 #6, #9 |

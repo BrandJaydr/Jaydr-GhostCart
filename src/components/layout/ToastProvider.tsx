@@ -12,7 +12,11 @@ export interface ToastMessage {
   title: string;
   description?: string;
   duration?: number;
+  /** Set while the exit animation plays, just before the toast is removed. */
+  leaving?: boolean;
 }
+
+const EXIT_MS = 120;
 
 interface ToastContextType {
   toasts: ToastMessage[];
@@ -51,8 +55,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }, newToast.duration);
   };
 
+  // Slide out first, then remove, so toasts don't vanish abruptly.
   const removeToast = (id: string) => {
-    setToasts((prev) => prev.filter((toast) => toast.id !== id));
+    setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
+    setTimeout(() => setToasts((prev) => prev.filter((toast) => toast.id !== id)), EXIT_MS);
   };
 
   const success = (title: string, description?: string) => {
@@ -78,7 +84,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className="island flex items-start gap-3 p-4"
+            className={`island flex items-start gap-3 p-4 ${toast.leaving ? 'animate-toast-out' : 'animate-toast-in'}`}
             role={toast.type === 'error' ? 'alert' : 'status'}
           >
             <div className="flex-shrink-0 mt-0.5">

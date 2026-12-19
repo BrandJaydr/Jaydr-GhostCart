@@ -236,7 +236,8 @@ export function ProductReviewClient({ productId }: { productId: string }) {
           </Link>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-balance">{product.title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <StatusPill status={status} />
+            {/* Keyed on status so the pill fades in when it changes (UI plan D3). */}
+            <span key={status} className="inline-flex animate-fade-in"><StatusPill status={status} /></span>
             {product.supplierName && <span>{product.supplierName} ·</span>}
             <span>Imported {formatRelative(product.importedAt)}</span>
             <span>· {images.length} {images.length === 1 ? 'image' : 'images'}</span>
@@ -479,7 +480,7 @@ export function ProductReviewClient({ productId }: { productId: string }) {
         className="island-bar sticky bottom-24 z-20 flex flex-col gap-3 rounded-[1.25rem] p-4 sm:flex-row sm:items-center lg:bottom-3"
       >
         {/* Reject sits at the far left, away from Approve, so a slip of the finger doesn't hit it. */}
-        <p className="text-sm sm:order-2 sm:flex-1">
+        <p key={status} className="animate-fade-in text-sm sm:order-2 sm:flex-1">
           {status === 'pending_review' && 'Check the details above, then approve this product to list it.'}
           {status === 'approved' && 'Approved. Create a listing draft to set your price and export it.'}
           {status === 'rejected' && 'Rejected products can’t be listed. You can still approve it if you change your mind.'}

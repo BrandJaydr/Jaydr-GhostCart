@@ -18,6 +18,8 @@ export default function SignInForm({ callbackUrl = '/dashboard', registeredEmail
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // One short shake alongside the error text, so a wrong password is noticed at a glance.
+  const [shake, setShake] = useState(false);
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -37,11 +39,17 @@ export default function SignInForm({ callbackUrl = '/dashboard', registeredEmail
       return;
     }
     setSubmitting(false);
+    setShake(true);
     setError('That email and password don’t match an account. Check them and try again.');
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate={false}>
+    <form
+      onSubmit={handleSubmit}
+      className={`space-y-5 ${shake ? 'animate-shake' : ''}`}
+      onAnimationEnd={() => setShake(false)}
+      noValidate={false}
+    >
       {registeredEmail && !error && (
         <p className="rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300" role="status">
           Account created. Sign in to open your workspace.
