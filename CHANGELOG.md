@@ -2,6 +2,20 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-19 — eBay listing fields (Phase 1 of `Docs/EBAY_LISTING_FIELDS_PLAN.md`, branch `claude/island-ui-pages`, not yet merged)
+
+A listing draft now holds everything eBay's bulk upload needs, and the exported file uploads without editing it in a spreadsheet first.
+
+- New draft sections: **Category & condition** (eBay category number, condition, condition details for used or refurbished items), **Item specifics** (Brand, MPN and any others; several values separated by commas), **Inventory & offers** (SKU, quantity, Best Offer with an optional floor price) and **Shipping & returns** (business policy names, handling days, item postcode and country).
+- **Ready for eBay** checklist on each draft. It updates as you type and says what's left (for example "Enter the eBay category number").
+- **Settings → Listing defaults** (Settings is no longer "Soon"). Set category, condition, quantity, Best Offer, policies, handling time and location once; every new draft starts with them. Existing drafts keep their values. Settings is also in the account menu (for phones) and the command palette ("Edit listing defaults").
+- New drafts also get a SKU (the variant SKU for single-variant products, otherwise `GC-` plus the product id) and starter item specifics: Brand and MPN from the supplier, or "Unbranded" / "Does not apply", plus UPC/EAN when known and one row per variation name (Color, Size…).
+- **Export eBay CSV** now writes eBay's Seller Hub bulk-upload template: `*Action(SiteID=US…)`, `CustomLabel`, `*Category`, `*ConditionID`, `*Format`, `*Duration`, `*Quantity`, Best Offer, one `C:` column per item specific, policy names, `*DispatchTimeMax`, location. The old seven-column file is still there as "Simple CSV for spreadsheets" (`?format=simple`).
+- Inputs are forgiving: "Category #20349" becomes 20349 and "us" becomes US. Wrong values get a message under the field, and Save moves focus to it.
+- Database: migration `0024_listing_fields.sql` adds the columns to `listing_drafts` and a `tenant_listing_defaults` table with row-level security. Safe to run twice.
+
+Verified: type check and lint clean, 345 unit tests pass (24 new: prefill, checklist, CSV shape and escaping, schemas, and the create, update and defaults routes), production build OK. A new browser check covers defaults → new draft pre-filled → edit → checklist complete → saved → CSV columns, plus phone layout. The earlier flow, palette, forgiving-input, Phase B and motion checks still pass.
+
 ## 2026-12-19 — Motion with a purpose (UI plan Phase D, branch `claude/island-ui-pages`, not yet merged)
 
 - Pop-up notices slide in from the right (150 ms) and slide back out (120 ms) when closed or timed out, instead of blinking on and off.

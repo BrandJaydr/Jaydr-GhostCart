@@ -15,10 +15,11 @@ import {
   Package,
   Plus,
   Search,
+  Settings,
   Sun,
   type LucideIcon,
 } from 'lucide-react';
-import { PRIMARY_NAV } from './nav';
+import { PRIMARY_NAV, WORKSPACE_NAV } from './nav';
 import { setThemeChoice } from './ThemeToggle';
 import { ProductThumb } from '@/components/ui/ProductThumb';
 import { formatMoney } from '@/lib/format';
@@ -161,7 +162,7 @@ export function CommandPalette() {
       icon: FileText,
       run: () => go(`/listings/${l.id}/draft`),
     }));
-    const pages: PaletteItem[] = PRIMARY_NAV.map((n) => ({
+    const pages: PaletteItem[] = [...PRIMARY_NAV, ...WORKSPACE_NAV].map((n) => ({
       id: `nav-${n.href}`,
       group: 'Go to',
       label: n.label,
@@ -172,9 +173,10 @@ export function CommandPalette() {
       { id: 'act-import', group: 'Actions', label: 'Import a product', keywords: 'new add aliexpress link url', icon: Plus, run: () => go('/import') },
       { id: 'act-review', group: 'Actions', label: 'Review pending products', keywords: 'approve queue', icon: Package, run: () => go('/products?status=pending_review') },
       {
-        id: 'act-export', group: 'Actions', label: 'Export all listings (CSV)', keywords: 'download ebay bulk', icon: Download,
+        id: 'act-export', group: 'Actions', label: 'Export all listings (eBay CSV)', keywords: 'download ebay bulk', icon: Download,
         run: () => { setOpen(false); window.location.href = '/api/ebay/export/csv'; },
       },
+      { id: 'act-defaults', group: 'Actions', label: 'Edit listing defaults', keywords: 'settings shipping return policy category condition location', icon: Settings, run: () => go('/settings') },
       { id: 'act-light', group: 'Actions', label: 'Use light theme', keywords: 'appearance mode', icon: Sun, run: () => { setThemeChoice('light'); close(); } },
       { id: 'act-dark', group: 'Actions', label: 'Use dark theme', keywords: 'appearance mode night', icon: Moon, run: () => { setThemeChoice('dark'); close(); } },
       { id: 'act-system', group: 'Actions', label: 'Use system theme', keywords: 'appearance mode auto', icon: Monitor, run: () => { setThemeChoice('system'); close(); } },

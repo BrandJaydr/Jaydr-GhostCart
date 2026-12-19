@@ -27,7 +27,11 @@ export const PRIMARY_NAV: NavItem[] = [
 export const LATER_NAV: NavItem[] = [
   { label: 'Jobs', href: '/jobs', icon: Clock, soon: true },
   { label: 'Repricing', href: '/repricing', icon: DollarSign, soon: true },
-  { label: 'Settings', href: '/settings', icon: Settings, soon: true },
+];
+
+/** Workspace setup. Settings holds the listing defaults (eBay fields plan, Phase 1). */
+export const WORKSPACE_NAV: NavItem[] = [
+  { label: 'Settings', href: '/settings', icon: Settings },
 ];
 
 export function isActive(pathname: string, href: string): boolean {
@@ -38,6 +42,6 @@ export function isActive(pathname: string, href: string): boolean {
 export function routeTitle(pathname: string): string {
   if (pathname.startsWith('/products/') && pathname.endsWith('/review')) return 'Review product';
   if (pathname.startsWith('/listings/') && pathname.endsWith('/draft')) return 'Listing draft';
-  const match = PRIMARY_NAV.find((item) => isActive(pathname, item.href));
+  const match = [...PRIMARY_NAV, ...WORKSPACE_NAV].find((item) => isActive(pathname, item.href));
   return match?.label ?? 'GhostCart';
 }

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BrandMark } from './BrandMark';
-import { LATER_NAV, PRIMARY_NAV, isActive, type NavItem } from './nav';
+import { LATER_NAV, PRIMARY_NAV, WORKSPACE_NAV, isActive, type NavItem } from './nav';
 
 function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const Icon = item.icon;
@@ -55,6 +55,15 @@ export function Sidebar({ workspaceName }: { workspaceName: string }) {
       </p>
       <div className="flex flex-col gap-0.5">
         {PRIMARY_NAV.map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} />
+        ))}
+      </div>
+
+      <p className="mt-6 px-3 pb-1 text-xs font-medium text-muted-foreground">
+        Workspace
+      </p>
+      <div className="flex flex-col gap-0.5">
+        {WORKSPACE_NAV.map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} />
         ))}
       </div>

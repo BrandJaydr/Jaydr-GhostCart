@@ -9,6 +9,8 @@
  * @agent:atlas Consume these types in API route handlers and service layer
  */
 
+import type { ItemSpecific, ListingFields } from '@/lib/listings/fields';
+
 // ─── Product Domain ───────────────────────────────────────────────────────────
 
 /** Listing state machine transitions (Blueprint §Stage 3) */
@@ -146,6 +148,10 @@ export interface ListingDraft {
   updatedAt: string;
   /** ISO 8601 timestamp of creation */
   createdAt: string;
+  /** eBay listing fields (category, condition, policies…), when loaded from the database. */
+  fields?: ListingFields;
+  /** Item specifics from attributes.itemSpecifics, cleaned up. */
+  itemSpecifics?: ItemSpecific[];
 }
 
 // ─── Job Domain ───────────────────────────────────────────────────────────────

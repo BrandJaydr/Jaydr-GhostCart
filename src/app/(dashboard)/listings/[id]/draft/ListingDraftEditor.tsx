@@ -17,6 +17,18 @@ import { useToast } from '@/components/layout/ToastProvider';
 import { formatMoney, formatRelative, marketplaceName, markupPercent } from '@/lib/format';
 import { formatMoneyInput, parseMoney } from '@/lib/input/forgiving';
 import { DraftSkeleton } from '@/components/ui/LoadingSkeleton';
+import { checkEbayReadiness, type ItemSpecific, type ListingFields } from '@/lib/listings/fields';
+import {
+  CategoryConditionWidget,
+  InventoryWidget,
+  ItemSpecificsWidget,
+  ReadinessWidget,
+  ShippingWidget,
+  formFromFields,
+  formToPayload,
+  type FieldErrors,
+  type FieldsForm,
+} from './EbayFields';
 
 interface Listing {
   id: string;
@@ -29,7 +41,15 @@ interface Listing {
   currency: string;
   imageUrls: string[] | null;
   updatedAt: string;
+  fields?: ListingFields;
+  itemSpecifics?: ItemSpecific[];
 }
+
+/** Drop blank rows and values so "unchanged" compares equal after a save. */
+const cleanSpecifics = (list: ItemSpecific[]): ItemSpecific[] =>
+  list
+    .map((x) => ({ name: x.name.trim(), values: x.values.map((v) => v.trim()).filter(Boolean) }))
+    .filter((x) => x.name.length > 0);
 
 interface ProductInfo {
   title: string;
@@ -58,6 +78,17 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
   const priceRef = useRef<HTMLInputElement>(null);
   const [images, setImages] = useState<string[]>([]);
   const [busy, setBusy] = useState<null | 'save' | 'ready'>(null);
+  const [form, setForm] = useState<FieldsForm>(formFromFields(undefined));
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [specifics, setSpecifics] = useState<ItemSpecific[]>([]);
+  const patchForm = (patch: Partial<FieldsForm>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setFieldErrors((e) => {
+      const next = { ...e };
+      for (const k of Object.keys(patch)) delete next[k as keyof FieldsForm];
+      return next;
+    });
+  };
 
   const hydrate = (l: Listing) => {
     setListing(l);
@@ -66,6 +97,9 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
     setPrice(formatMoneyInput(l.listPriceCents));
     setPriceError(false);
     setImages(l.imageUrls ?? []);
+    setForm(formFromFields(l.fields));
+    setFieldErrors({});
+    setSpecifics(l.itemSpecifics ?? []);
   };
 
   const load = useCallback(async () => {
@@ -98,7 +132,27 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
     (title !== (listing.title ?? '') ||
       description !== (listing.description ?? '') ||
       priceCents !== listing.listPriceCents ||
-      JSON.stringify(images) !== JSON.stringify(listing.imageUrls ?? []));
+      JSON.stringify(images) !== JSON.stringify(listing.imageUrls ?? []) ||
+      JSON.stringify(form) !== JSON.stringify(formFromFields(listing.fields)) ||
+      JSON.stringify(cleanSpecifics(specifics)) !== JSON.stringify(listing.itemSpecifics ?? []));
+
+  // Live checklist from what's on screen, not only what's saved.
+  const parsedFields = useMemo(() => formToPayload(form), [form]);
+  const readiness = useMemo(
+    () =>
+      checkEbayReadiness({
+        ...(parsedFields.payload as unknown as ListingFields),
+        format: 'FixedPrice',
+        duration: 'GTC',
+        title,
+        description,
+        listPriceCents: priceCents,
+        currency: listing?.currency ?? 'USD',
+        imageUrls: images,
+        itemSpecifics: cleanSpecifics(specifics),
+      }),
+    [parsedFields, title, description, priceCents, listing?.currency, images, specifics],
+  );
 
   const save = async (nextState?: 'ready_for_review' | 'draft') => {
     if (!listing) return;
@@ -111,8 +165,15 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
       priceRef.current?.focus();
       return;
     }
+    if (Object.keys(parsedFields.errors).length > 0) {
+      setFieldErrors(parsedFields.errors);
+      document.getElementById(Object.keys(parsedFields.errors)[0])?.focus();
+      return;
+    }
     setBusy(nextState === 'ready_for_review' ? 'ready' : 'save');
     const payload: Record<string, unknown> = {
+      ...parsedFields.payload,
+      itemSpecifics: cleanSpecifics(specifics),
       title: title.trim(),
       description: description.trim() || ' ',
       imageUrls: images,
@@ -184,9 +245,14 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
             )}
           </div>
         </div>
-        <a href={`/api/ebay/export/csv?id=${listing.id}`} className="btn-secondary h-10 self-start">
-          <Download className="h-4 w-4" /> Export CSV
-        </a>
+        <div className="flex flex-col items-start gap-1 sm:items-end">
+          <a href={`/api/ebay/export/csv?id=${listing.id}`} className="btn-secondary h-10">
+            <Download className="h-4 w-4" /> Export eBay CSV
+          </a>
+          <a href={`/api/ebay/export/csv?id=${listing.id}&format=simple`} className="px-1 text-xs text-muted-foreground hover:text-foreground hover:underline">
+            Simple CSV for spreadsheets
+          </a>
+        </div>
       </section>
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
@@ -239,6 +305,10 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
               </ul>
             )}
           </section>
+
+          <CategoryConditionWidget form={form} errors={fieldErrors} onChange={patchForm} />
+          <ItemSpecificsWidget specifics={specifics} onChange={setSpecifics} />
+          <ShippingWidget form={form} errors={fieldErrors} onChange={patchForm} />
         </div>
 
         <div className="space-y-3">
@@ -289,6 +359,8 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
             </p>
           </section>
 
+          <InventoryWidget form={form} errors={fieldErrors} onChange={patchForm} />
+
           <section aria-label="Draft actions" className="widget gap-2">
             <button type="button" className="btn-primary h-11 w-full" onClick={() => void save()} disabled={busy !== null || !dirty} aria-live="polite">
               {busy === 'save' ? (
@@ -316,6 +388,8 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
               Direct submission to eBay comes later. For now, export the CSV and upload it in eBay’s bulk listing tool.
             </p>
           </section>
+
+          <ReadinessWidget items={readiness} />
         </div>
       </div>
     </div>

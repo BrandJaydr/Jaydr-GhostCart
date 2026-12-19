@@ -1,7 +1,10 @@
 # eBay listing fields: gap analysis and build plan
 
-Status: proposal (2026-12-18). Nothing in this document is built yet, apart from the
-variation data it depends on (migration 0023).
+Status: **Phase 1 built (2026-12-19)**; Phases 2–4 are still proposals. Phase 1 code:
+`src/lib/listings/fields.ts` (fields, prefill, checklist, eBay CSV), `src/lib/listings/row.ts`,
+migration `0024_listing_fields.sql`, `/api/settings/listing-defaults`, `/settings`, and the
+`EbayFields.tsx` widgets on the draft page. The checklist is `checkEbayReadiness` (the older
+`validateEBayListing` in the mapper still guards the worker's API submit path).
 
 ## 1. The problem
 

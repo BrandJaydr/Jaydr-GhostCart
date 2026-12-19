@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { signOut } from 'next-auth/react';
-import { ChevronDown, LogOut } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronDown, LogOut, Settings } from 'lucide-react';
 
 export interface ShellUser {
   name: string;
@@ -73,6 +74,15 @@ export function UserMenu({ user }: { user: ShellUser }) {
             </p>
           </div>
           <div className="my-1 h-px bg-border" />
+          <Link
+            href="/settings"
+            role="menuitem"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-island-muted"
+            onClick={() => setOpen(false)}
+          >
+            <Settings className="h-4 w-4" aria-hidden="true" />
+            Settings
+          </Link>
           <button
             type="button"
             role="menuitem"
