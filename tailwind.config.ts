@@ -50,6 +50,12 @@ const config: Config = {
       spacing: theme.spacing,
       borderRadius: theme.borderRadius,
       boxShadow: theme.shadows,
+      // Tighter line-height on the large sizes used for headings and big numbers.
+      fontSize: {
+        xl: ['1.25rem', { lineHeight: '1.6rem' }],
+        '2xl': ['1.5rem', { lineHeight: '1.25' }],
+        '3xl': ['1.875rem', { lineHeight: '1.2' }],
+      },
       fontFamily: {
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
         mono: ['var(--font-mono)', 'monospace'],

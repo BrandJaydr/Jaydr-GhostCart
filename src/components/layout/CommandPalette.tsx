@@ -85,6 +85,10 @@ export function CommandPalette() {
       } else if (e.key === '/' && !open && !isTypingTarget(e.target)) {
         e.preventDefault();
         setOpen(true);
+      } else if (e.key === 'Escape' && open && e.target !== inputRef.current) {
+        // Esc pressed before the search box has focus (it focuses one frame after opening).
+        e.preventDefault();
+        close();
       }
     };
     const onOpen = () => setOpen(true);
@@ -94,7 +98,7 @@ export function CommandPalette() {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener(OPEN_EVENT, onOpen);
     };
-  }, [open]);
+  }, [open, close]);
 
   useEffect(() => {
     if (open) {

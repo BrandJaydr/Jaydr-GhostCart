@@ -2,6 +2,17 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-19 — Type and colour (UI plan Phase C, branch `claude/island-ui-pages`, not yet merged)
+
+- Font: the app now ships the Geist typeface with the app itself (the `geist` package, no outside font request). Before, the CSS asked for Inter but never loaded it, so each device fell back to its own system font. Every device now looks the same. SKUs use Geist Mono.
+- Headings: page and card titles use a tighter line height, so two-line product titles read as one block.
+- Dark mode: the accent blue is softer (#7cc4ec for links, #6cb8e4 for the primary button), and the dashboard chart and pipeline bars use it too, so nothing glares on the dark background.
+- Buttons have the same rounded corners as fields and cards (12 px) instead of full pills. Pills are now only used for status badges.
+- Body text weight was already 400 with 600 for titles and numbers; no change needed.
+- Fixed: pressing Esc right after opening the command palette didn't close it, because the search box takes focus a frame later. Esc now closes it either way.
+
+Verified: lint clean, 321 unit tests pass, production build OK, and all browser checks pass (20-step flow, command palette, forgiving inputs, Phase B). Before and after screenshots compared for dashboard, products, review, listings, listing draft and import in light, dark and phone.
+
 ## 2026-12-18 — Feedback, tap targets and safer buttons (UI plan Phase B3–B7, branch `claude/island-ui-pages`, not yet merged)
 
 - Loading placeholders: Dashboard, Products, Listings, a product's review page and a listing draft now show their layout in grey the moment you click, instead of the old page sitting there until the new one is ready. The review and draft pages use the same shapes while their data loads, so nothing jumps.

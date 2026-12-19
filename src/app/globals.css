@@ -77,8 +77,8 @@
     --accent-soft: rgba(2, 132, 199, 0.10);
 
     /* App typography, inherited by HeroUI controls. */
-    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, Monaco, monospace;
+    --font-sans: var(--font-geist-sans), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: var(--font-geist-mono), ui-monospace, Consolas, Monaco, monospace;
 
     /* Spacing Scale (8px grid) */
     --spacing-0: 0;
@@ -122,8 +122,9 @@
     --foreground: #e8ecf3;
     --muted-foreground: #8b96a8;
     --border: rgba(255, 255, 255, 0.08);
-    --accent: #38bdf8;
-    --accent-soft: rgba(56, 189, 248, 0.12);
+    /* Softer than sky-400 so links and the primary button don't glare on the dark canvas. */
+    --accent: #7cc4ec;
+    --accent-soft: rgba(124, 196, 236, 0.12);
   }
 
   * {
@@ -197,7 +198,7 @@
   }
 
   .btn {
-    @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full px-4 text-sm font-medium
+    @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium
       transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   /* Touch screens: every button is at least 44 px tall, whatever its h-* class says. */
@@ -210,7 +211,11 @@
     @apply btn bg-primary-700 text-white hover:bg-primary-800;
   }
   .dark .btn-primary {
-    @apply bg-primary-500 text-slate-950 hover:bg-primary-400;
+    @apply text-slate-950;
+    background: #6cb8e4;
+  }
+  .dark .btn-primary:hover {
+    background: #8ccaec;
   }
   .btn-secondary {
     @apply btn border text-foreground;

@@ -20,7 +20,7 @@ export function HeadingSkeleton({ action = false }: { action?: boolean }) {
         <Bone className="h-7 w-48" />
         <Bone className="h-4 w-72 max-w-full" />
       </div>
-      {action && <Bone className="h-10 w-36 rounded-full" />}
+      {action && <Bone className="h-10 w-36 rounded-xl" />}
     </section>
   );
 }

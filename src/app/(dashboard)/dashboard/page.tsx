@@ -66,7 +66,7 @@ function ImportsChart({ data }: { data: DashboardSummary['importsByDay'] }) {
           <div key={d.day} className="flex h-full flex-1 flex-col justify-end" title={`${d.day}: ${d.count}`}>
             {/* One hue: today is solid, earlier days are a lighter tint of the same colour. */}
             <div
-              className={`w-full rounded-md ${d.count === 0 ? 'bg-island-muted' : i === data.length - 1 ? 'bg-primary-600 dark:bg-primary-400' : 'bg-primary-300 dark:bg-primary-700'}`}
+              className={`w-full rounded-md ${d.count === 0 ? 'bg-island-muted' : i === data.length - 1 ? 'bg-primary-600 dark:bg-[var(--accent)]' : 'bg-primary-300 dark:bg-primary-700'}`}
               style={{ height: `${d.count > 0 ? Math.max(8, (d.count / max) * 100) : 6}%` }}
             />
           </div>
@@ -100,7 +100,7 @@ function PipelineWidget({ s }: { s: DashboardSummary }) {
                 <span className="font-semibold tabular-nums">{step.value}</span>
               </div>
               <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-island-muted">
-                <div className="h-full rounded-full bg-primary-600 dark:bg-primary-400" style={{ width: `${(step.value / max) * 100}%` }} />
+                <div className="h-full rounded-full bg-primary-600 dark:bg-[var(--accent)]" style={{ width: `${(step.value / max) * 100}%` }} />
               </div>
             </Link>
           </li>

@@ -57,6 +57,8 @@ About a day. These change behaviour, so each gets a test.
 
 About half a day. Global, so it needs before/after screenshots in both themes.
 
+**Done (2026-12-19).** C1 uses Geist via the `geist` package (bundled, no Google Fonts request). C2 tightens `text-xl/2xl/3xl` line heights in `tailwind.config.ts`. C3 sets the dark accent to `#7cc4ec` and the dark primary button to `#6cb8e4`. C4 makes `.btn` `rounded-xl`. C5 needed no change.
+
 | # | Where | Today | Change | Cheat sheet |
 |---|---|---|---|---|
 | C1 | Font | CSS asks for Inter but never loads it. People without Inter installed get their system font, so the app looks different on Windows, Mac and phones | Load one font through `next/font` so every device matches. Not Inter. Candidates: **Geist** (neutral, made for UIs), **IBM Plex Sans** (more character, great numbers) or **Manrope** (friendlier). Use **Geist Mono / Plex Mono** only for SKUs and IDs | S1 #14; S5 #2, #3 |
