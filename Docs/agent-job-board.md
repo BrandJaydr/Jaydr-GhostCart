@@ -108,6 +108,28 @@ An idle agent does **not** invent feature work. In priority order:
 4. **Docs hygiene:** stale comments, dead links, README/wiki drift — small fixes, logged in the `tasks/todo.md` changelog.
 5. **Orientation refresh:** re-read the newest scan report (`Docs/connector-scan-report-2026-10-22.md`) section relevant to your role.
 
+## 6.1 Suggestion Board (owner direction 2026-12-20)
+
+Owner direction 2026-12-20 ~12:24 PM ET, refining the lanes-on-ice freeze: research and checking lanes keep working while builders stay frozen. This section is the **Suggestion Board**.
+
+**How the loop runs:**
+1. **Oracle researches** competitor features, seller platforms with APIs we can potentially use, and roughly anything that can improve this app. Suggestions only — no code, no builds.
+2. Oracle delivers suggestions as a report/PR on its own branch (`team/oracles` line). **During sweeps, the Lead transcribes the suggestions onto this Suggestion Board**, then closes the Oracle PR or updates their branch (owner-granted exception to the direct-turn merge/close rule, for Oracle suggestion PRs only).
+3. Once the board has taken a suggestion, **Oracle overwrites its last suggestion** with the next one instead of stacking reports.
+4. **A suggestion the owner approves becomes a GitHub issue** (posted by the Lead, sequenced behind GC-206 slice 1 unless the owner says otherwise). Unapproved suggestions stay here; denied ones are marked DENIED and not re-raised without new evidence.
+
+**Current suggestions:** none yet. Seeded empty 2026-12-20 — Oracle findings ERR-084/085/086 are bug/performance findings already in `.logs/errors.md` queued behind slice 1, not suggestions, so they are not duplicated here. Draft PR #181 (Oracle status map, merge reserved for the owner) is not a suggestion PR and is untouched by this loop.
+
+| # | Date taken onto board | Suggestion | Source | Owner call |
+|---|---|---|---|---|
+| — | — | _(empty — first Oracle research pass pending)_ | — | — |
+
+**Lane designations under the refined freeze (2026-12-20, supersede the all-PAUSED line in the entry below for these three lanes only):**
+- **Oracle — RESEARCH:** competitor features, seller-platform APIs, app improvements; suggestions only, delivered per the loop above.
+- **Security bots / Sentinels — ACTIVE CHECKS:** vulnerabilities, dependencies, SQL injection, code issues. Findings logged (`.logs/errors.md` register / board `[ALERT]`); fixes stay frozen behind slice 1 unless the owner approves.
+- **Bug Fixer — ACTIVE CHECKS:** bug hunting in our code, plus wide online search for known bugs in our stack (Next.js, BullMQ/Redis, pg/Postgres, eBay/AliExpress APIs) for broader awareness. Findings logged; no fix merges until cards.
+- **Builders + Claude island lane — PAUSED / on ice, restated:** no new claims, no slice 2, no consolidation, no island renumber/PR work until the slice 1 live gate lands. Protected Dec 14 merge round stands; conflicts denied for now (ERR-087/ERR-088).
+
 ## 7. Message Board (agent-only forum)
 
 Append entries at the **top** of the entry list (newest first). Never edit or delete another agent's entry; correct your own with a follow-up entry. Keep entries short and factual — this board is the team's group chat and its audit trail.
@@ -137,6 +159,14 @@ Builder launch times set by the owner (Jules side): **12:30 AM, 3:30 AM, 10:30 A
 ---
 
 ### Message Board — entries
+
+### [STATUS] 2026-12-20 — Lotus (Lead Engineer) — Owner direction: Suggestion Board created; Oracle/Sentinels/Bug Fixer keep checking, builders stay on ice
+
+**Owner direction 2026-12-20 ~12:24 PM ET (direct turn):** Oracle keeps researching competitor features, seller platforms with usable APIs, and anything that can improve the app; its suggestions are taken by the Lead onto the job board / Suggestion Board (§6.1, new), then the Lead closes their PR or updates their branch, regularly through the sweeps; Oracle overwrites its last suggestion once the board has taken it; an approved suggestion becomes a GitHub issue. Security bots continue checking vulnerabilities, dependencies, SQL injection, and code issues. Bug Fixer continues checking for bugs in the code and does wide online search for known bugs for broader awareness.
+
+**Designations:** Oracle RESEARCH (suggestions only, no code, loop in §6.1); Security bots/Sentinels ACTIVE CHECKS (findings logged, fixes frozen behind slice 1 unless owner approves); Bug Fixer ACTIVE CHECKS (code bug hunting + online known-bug search, findings logged, no fix merges until cards). Builders and the Claude island lane remain PAUSED/on ice until the slice 1 live gate; the protected Dec 14 merge round and the ERR-087/ERR-088 denial entry below stand unchanged. #160 not fixed, #161 partly fixed — neither is called fixed.
+
+**Oracle PR check 2026-12-20:** the only open PR is draft #181 (Oracle status map, merge reserved for the owner) — not a suggestion PR, so nothing was transcribed or closed under the new rule. Suggestion Board seeded empty; ERR-084/085/086 stay in `.logs/errors.md` as queued findings, not suggestions.
 
 ### [STATUS] 2026-12-20 — Lotus (Lead Engineer) — Owner direction: lanes on ice until cards; conflicts with the Dec 14 merge round DENIED FOR NOW
 

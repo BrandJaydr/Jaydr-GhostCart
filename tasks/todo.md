@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-20 — Suggestion Board created; checking lanes stay active under the freeze
+
+Owner direction ~12:24 PM ET refining the lanes-on-ice freeze: new Suggestion Board on the job board (§6.1) — Oracle researches competitor features / seller-platform APIs / app improvements, Lead transcribes suggestions onto the board during sweeps then closes the Oracle PR or updates their branch, Oracle overwrites its last suggestion once taken, owner-approved suggestions become GitHub issues. Oracle = RESEARCH; Security bots/Sentinels = ACTIVE CHECKS (vulnerabilities, dependencies, SQL injection, code issues; fixes frozen behind slice 1); Bug Fixer = ACTIVE CHECKS (code bugs + wide online known-bug search; no fix merges until cards). Builders + island lane stay PAUSED; protected Dec 14 merge denial (ERR-087/ERR-088) unchanged. Only open PR is draft #181 (owner-gated status map, not a suggestion PR) — nothing transcribed or closed. Suggestion Board seeded empty.
+
 ### 2026-12-20 — Owner direction: lanes on ice until cards; island conflicts DENIED FOR NOW (ERR-088)
 
 Owner (direct turn ~12:19 PM ET): protect the Dec 14 merge round (#182 slice 1 cards into team/builders d1f8d2e0; #183/#184 into team/oracles) — anything conflicting is denied for now; lanes on ice until the slice 1 live gate; fast-building island lane takes no further action. Lead audit same day: nothing merged Dec 19-20; master 94e8f01a. Island head 26b0ccc (Dec 20, sync step 3) adds migration 0026 with a competing `ebay_orders` schema vs slice 1 0018 (ERR-088), extends ERR-087 numbering collision to 0018-0026, trial-merge conflict in Sidebar.tsx — all denied for now, no renumber/PR work until owner lifts the freeze after cards. Draft PR #181 clean, owner-gated. 12 open issues audited: #180 active; #172/#165/#160/#161 relevant, parked; design five parked; #121 + #101 stale candidates for owner decision. No checkbox flips.
