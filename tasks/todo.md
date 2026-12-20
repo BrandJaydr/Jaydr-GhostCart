@@ -7,6 +7,30 @@
 
 ## Changelog
 
+### 2026-12-15 — Sweep #206: owner merge round verified (#182 → team/builders, #183/#184 → team/oracles); ERR-083 CLOSED
+
+PR #182 (GC-206 slice 1 graphical order cards, head a129a5cf) merged into `team/builders` (d1f8d2e0); Oracle PRs #183/#184 merged into `team/oracles`. Lead verified branch heads live; ERR-083 closed at merge. Master unchanged; issue #180 still open — slice 1 not done until the owner-gated live gate (migration 0018 live + Dec 11 paid order visible in-app). No new builder output; only open PR is draft #181. No checkbox flips.
+
+### 2026-12-14 — Sweep #205: PR #184 Oracle weekly review ACCEPTED AS A RECORD (ERR-085/086 queued behind slice 1)
+
+Oracle weekly support review (PR #184, head 0e3ec06f, report-only) accepted as a record; Lead verified all three findings in master da16d815: serial per-row queue submissions on tenant-wide refresh (ERR-085, medium) and silent alert-webhook non-2xx failures (ERR-086, medium), both queued behind GC-206 slice 1 under the freeze; stale queue-config TODO (low) noted only. PR #182 unchanged, accepted/merge-ready; live gate still owed (migration 0018 + Dec 11 order in-app). No checkbox flips.
+
+### 2026-12-13 — Sweep #201: PR #182 ERR-083 deadline fix ACCEPTED, merge-ready; live gate still owed
+
+Tony/LANE-1 pushed a129a5cf fixing both card deadline defects: any past ship-by now reads overdue (exactly-now still "Ship today") and cards sort by actual deadline timestamp, with regression tests for both. Lead verified in code. PR #182 merge-ready into team/builders (merge = direct-turn/owner action). Slice 1 not done until owner-gated live gate: migration 0018 live + Dec 11 paid order visible in-app. ERR-083 closes at merge. No checkbox flips.
+
+### 2026-12-13 — Sweep #200: PR #182 reopened with graphical order cards (fixes needed, ERR-083); PR #183 Oracle pass accepted as record (ERR-084)
+
+Tony/LANE-1 reopened PR #182 (head 57b2dac) with graphical order cards per owner direction — Lead-verified gates 266 passed / 29 skipped, tsc/lint clean. Two deadline defects must fix before merge: past ship-by reading "Ship today" (ceil rounding) and sort by rounded days instead of actual deadline. Oracle PR #183 accepted as a record; its master finding (numeric-entity RangeError in listing-mapper, ERR-084) queued behind slice 1. Slice 1 live gate still owed (migration 0018 + owner's Dec 11 order in-app).
+
+### 2026-12-13 — Sweep #198: PR #182 + PR #170 closed unmerged (no reason recorded, ERR-082); slice 1 not landed
+
+Both PRs closed 2026-12-12 ~9:01 PM ET, neither merged; team/builders == master aa36b82; branches preserved at reviewed heads (tony-180 efc56a13, tony-165 9ea2bede); only draft PR #181 remains open. #180 still open/ready: LANE-1 NEXT TASK graphical cards + branch refresh + reopen PR, live gate outstanding; #165 parked under freeze. No checkbox flips.
+
+### 2026-12-12 — Sweep #197: PR #182 GC-206 slice 1 code accepted, not done; draft PR #181 accepted as draft
+
+PR #182 (Tony, #180) reviewed on actual files: Fulfillment paid-order fetch, PAID filtering, idempotent upsert, tenant RLS, session-tenant route, Sync now; claim ratified. Not done: live owner-order verification + screenshot outstanding, migration 0018 unapplied live, orders UI is a plain table vs owner graphical-card direction (ERR-081). LANE-1 NEXT TASK: cards + live-acceptance prep; slice 2 sequenced after. Draft PR #181 (Oracle status map) accurate vs ade461a, refresh for PR #182 before merge. PR #170 unchanged. No checkbox flips.
+
 ### 2026-12-12 — Sweep #195: consolidation landed on master (#176–#179); only #170 open
 
 All four team branches merged to master 2026-12-12 ~4:09–4:18 AM ET (builders #176, sentinels #177, oracles #178, design #179; master head 419af5be), each merge recording consolidated-tree gates green (231 passed / 29 skipped / 0 failed, tsc/lint/build clean). Board/todo on master matched sweep #194's copies byte-for-byte before this update. Open issues 13; only open PR #170 (FIXES NEEDED per ERR-078, fix-up rebases onto master). #158/#160/#161/#162 still open+ready though fixed on master (ERR-076) — direct-turn closure flagged. GC-206 unblocked, awaiting Cruze's approval to post. Designations: LANE-1 fix #170 then POOL-PICK; LANE-2 POOL-PICK; DESIGN #148 first; Sentinels #172 ready; Oracle GC-R1. GC-205 OWNER-GATED. No new ERR.
