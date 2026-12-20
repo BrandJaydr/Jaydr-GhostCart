@@ -68,14 +68,9 @@ export function Sidebar({ workspaceName }: { workspaceName: string }) {
         ))}
       </div>
 
-      <p className="mt-6 px-3 pb-1 text-xs font-medium text-muted-foreground">
-        Coming next
+      <p className="mt-6 px-3 text-xs text-muted-foreground/70">
+        Coming soon: {LATER_NAV.map((i) => i.label).join(', ')}
       </p>
-      <div className="flex flex-col gap-0.5">
-        {LATER_NAV.map((item) => (
-          <NavLink key={item.href} item={item} pathname={pathname} />
-        ))}
-      </div>
 
       <div className="mt-auto rounded-2xl bg-island-muted p-4">
         <p className="text-xs font-semibold">Pilot build</p>

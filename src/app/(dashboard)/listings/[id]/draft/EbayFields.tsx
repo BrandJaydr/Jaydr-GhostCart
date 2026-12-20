@@ -320,8 +320,8 @@ export function ShippingWidget({ form, errors, onChange, showDefaultsLink = true
 export function ReadinessWidget({ items }: { items: ReadinessItem[] }) {
   const missing = items.filter((i) => !i.ok);
   return (
-    <section aria-label="Ready for eBay" className="widget">
-      <p className="widget-title">Ready for eBay</p>
+    <section aria-label="eBay checklist" className="widget">
+      <p className="widget-title">eBay checklist</p>
       <p className="mt-1 text-xs text-muted-foreground">
         {missing.length === 0
           ? 'Everything eBay’s bulk upload needs is filled in.'

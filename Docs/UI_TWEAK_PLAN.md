@@ -86,10 +86,10 @@ Phases A–D polished individual screens. Phase E is about **the path through th
 
 | # | Where | Change | Idea | Status |
 |---|---|---|---|---|
-| E1 | Sidebar | Show only what works. Settings is now a real page under "Workspace". Fold Jobs and Repricing into one muted "Coming soon" line, or hide them until they ship | Hick's law; Occam's razor | Half done (Settings, 2026-12-19) |
+| E1 | Sidebar | Show only what works. Settings is now a real page under "Workspace". Fold Jobs and Repricing into one muted "Coming soon" line, or hide them until they ship | Hick's law; Occam's razor | **Done** (Settings 2026-12-19; Jobs and Repricing folded into one line 2026-12-20) |
 | E2 | Listing draft | Pre-fill category, condition, policies, handling time and location from workspace defaults | Tesler's law | **Done** (eBay fields Phase 1, 2026-12-19) |
 | E3 | Dashboard | "Pick up where you left off": the oldest product waiting for review, the newest unfinished draft, and (after account sync) the listing that needs attention | Zeigarnik effect; serial position | Planned |
-| E4 | After "Save & mark ready" | A clear finish: "Ready for eBay", with **Export eBay CSV** as the only primary button | Peak-end rule; goal gradient | Planned |
+| E4 | After "Save & mark ready" | A clear finish: "Ready for eBay", with **Export eBay CSV** as the only primary button | Peak-end rule; goal gradient | **Done** (2026-12-20) |
 | E5 | 1024–1279 px screens | Collapse the sidebar to an icon rail so tables and the draft's two columns get room. Keep the floating island at 1280 px and up, and the bottom dock on phones | Responsive density; Fitts's law | Optional |
 
 ### The ideas, in plain terms
@@ -134,10 +134,9 @@ Phases A–D polished individual screens. Phase E is about **the path through th
 
 ### Order
 
-1. E4, because it's the end of the flow testers are piloting now. Small: one widget state.
-2. E1, the rest of it. Tiny.
-3. E3, after the eBay account sync, so the third card has real data.
-4. E5, only if testers report cramped screens.
+1. ~~E4~~ and ~~E1~~: done.
+2. E3, after the eBay account sync, so the third card has real data.
+3. E5, only if testers report cramped screens.
 
 ## Not adopting (and why)
 

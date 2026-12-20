@@ -225,6 +225,7 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
   const markup = markupPercent(priceCents, cost);
   const currency = listing.currency || 'USD';
   const isReady = listing.state === 'ready_for_review';
+  const missing = readiness.filter((i) => !i.ok).length;
 
   return (
     <div className="space-y-3">
@@ -361,33 +362,55 @@ export function ListingDraftEditor({ listingId }: { listingId: string }) {
 
           <InventoryWidget form={form} errors={fieldErrors} onChange={patchForm} />
 
-          <section aria-label="Draft actions" className="widget gap-2">
-            <button type="button" className="btn-primary h-11 w-full" onClick={() => void save()} disabled={busy !== null || !dirty} aria-live="polite">
-              {busy === 'save' ? (
-                <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</>
-              ) : justSaved && !dirty ? (
-                <><CheckCircle2 className="h-4 w-4" /> Saved</>
-              ) : dirty ? (
-                <><Save className="h-4 w-4" /> Save draft</>
-              ) : (
-                'All changes saved'
+          {isReady ? (
+            // E4: the end of the flow. One clear primary action: export for eBay.
+            <section aria-label="Ready for eBay" className="widget animate-fade-in gap-3 text-center">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent-soft)] text-accent">
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight">Ready for eBay</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {missing === 0
+                    ? 'Export the file, then upload it in Seller Hub under Reports → Uploads.'
+                    : `Marked ready, but ${missing} ${missing === 1 ? 'item is' : 'items are'} still missing below. eBay may reject the file.`}
+                </p>
+              </div>
+              <a href={`/api/ebay/export/csv?id=${listing.id}`} className="btn-primary h-11 w-full">
+                <Download className="h-4 w-4" /> Export eBay CSV
+              </a>
+              {dirty && (
+                <button type="button" className="btn-secondary h-11 w-full" onClick={() => void save()} disabled={busy !== null} aria-live="polite">
+                  {busy === 'save' ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <><Save className="h-4 w-4" /> Save changes</>}
+                </button>
               )}
-            </button>
-            {isReady ? (
-              <button type="button" className="btn-secondary h-11 w-full" onClick={() => void save('draft')} disabled={busy !== null}>
+              <button type="button" className="btn-ghost mx-auto" onClick={() => void save('draft')} disabled={busy !== null}>
                 Move back to draft
               </button>
-            ) : (
+            </section>
+          ) : (
+            <section aria-label="Draft actions" className="widget gap-2">
+              <button type="button" className="btn-primary h-11 w-full" onClick={() => void save()} disabled={busy !== null || !dirty} aria-live="polite">
+                {busy === 'save' ? (
+                  <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</>
+                ) : justSaved && !dirty ? (
+                  <><CheckCircle2 className="h-4 w-4" /> Saved</>
+                ) : dirty ? (
+                  <><Save className="h-4 w-4" /> Save draft</>
+                ) : (
+                  'All changes saved'
+                )}
+              </button>
               <button type="button" className="btn-secondary h-11 w-full" onClick={() => void save('ready_for_review')} disabled={busy !== null || priceCents === null}>
                 {busy === 'ready' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                 Save &amp; mark ready
               </button>
-            )}
-            {price.trim() === '' && !isReady && <p className="text-center text-xs text-muted-foreground">Set a price to mark it ready.</p>}
-            <p className="mt-2 text-center text-xs text-muted-foreground">
-              Direct submission to eBay comes later. For now, export the CSV and upload it in eBay’s bulk listing tool.
-            </p>
-          </section>
+              {price.trim() === '' && <p className="text-center text-xs text-muted-foreground">Set a price to mark it ready.</p>}
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Direct submission to eBay comes later. For now, export the CSV and upload it in eBay’s bulk listing tool.
+              </p>
+            </section>
+          )}
 
           <ReadinessWidget items={readiness} />
         </div>

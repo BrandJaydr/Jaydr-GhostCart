@@ -2,6 +2,14 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-20 — A clear finish, and a tidier sidebar (UI plan Phase E4 and E1, branch `claude/island-ui-pages`, not yet merged)
+
+- After **Save & mark ready**, the draft's action box turns into a finish card: a tick, "Ready for eBay", and one main button, **Export eBay CSV**, with a line on where to upload it (Seller Hub → Reports → Uploads). "Move back to draft" is a quiet link underneath. If anything on the checklist is still missing, the card says how many items and warns that eBay may reject the file. Editing a ready draft shows "Save changes".
+- The checklist box is now titled "eBay checklist", so "Ready for eBay" only ever means the finished state.
+- Sidebar: the greyed-out Jobs and Repricing entries are now one quiet line, "Coming soon: Jobs, Repricing". Settings stays as a real link.
+
+Verified: type check and lint clean, production build OK. A new browser check covers the finish card, the single primary button, the sidebar line and the phone layout; the listing-fields, flow, palette, forgiving-input, Phase B and motion checks still pass.
+
 ## 2026-12-19 — Plans: eBay account sync and Phase E (docs only)
 
 - New `Docs/EBAY_ACCOUNT_SYNC_PLAN.md`. GhostCart doesn't read the seller's eBay account yet: it connects, publishes and exports. The plan covers how to show active, sold and unsold listings with watchers, views, impressions, click-through, conversion and sales: which eBay API supplies each value, new tables, a "Sync now" button that works without the worker, and the screens. It also lists what's needed from the owner (eBay sandbox keys and a test seller account).
