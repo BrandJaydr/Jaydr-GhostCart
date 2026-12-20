@@ -2,6 +2,13 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-20 — Selling page checked against eBay's real sandbox
+
+- Ran the Selling on eBay sync's request and parser against eBay's sandbox with a test seller and three test listings (fixed price with Best Offer, fixed price, auction). Listings, prices, quantities, SKUs and photos all read correctly; empty Sold and Unsold lists work; a bad token gives error 931, which the app treats as "reconnect".
+- **Fixed:** "time left" would have been blank for every real listing. eBay sends no end date for active listings, only a countdown. The app now works out the end time from the countdown, and shows nothing for good-til-cancelled listings, whose countdown is a rolling 30 days.
+- Added recorded eBay responses as test fixtures (7 more tests; 399 passing).
+- Still unchecked against real eBay: watcher counts above zero, listings in the Sold and Unsold lists, the app's own Connect eBay flow and token refresh, and the other error codes. See `Docs/EBAY_ACCOUNT_SYNC_PLAN.md`.
+
 ## 2026-12-20 — Selling on eBay: see your live listings and watchers (eBay account sync steps 1 and 2, branch `claude/island-ui-pages`, not yet merged)
 
 GhostCart can now read what a connected eBay account is selling, not only publish to it.
@@ -12,7 +19,7 @@ GhostCart can now read what a connected eBay account is selling, not only publis
 - New migration `0025_ebay_account_sync.sql` (`ebay_listings` with tenant isolation, plus sync status on the eBay connection).
 - Not in this step: orders and profit, views and click-through (needs a new eBay permission, so sellers will reconnect once), and automatic scheduled syncs. They're steps 3 to 5 in `Docs/EBAY_ACCOUNT_SYNC_PLAN.md`, which now records what is built.
 
-Verified honestly: 47 new unit tests (XML parser, request and response handling, upsert and linking, route errors); type check, lint, production build and the full unit suite pass (392 passed, 26 skipped). A browser run against a local stand-in for eBay's server covered the first sync, tabs and sorting, a second sync with changed watchers and a vanished listing, a rejected login, an outage and the phone layout. **It has not been run against real eBay.** The test responses were written from eBay's documentation, and the eBay error codes used to tell "reconnect" from "try again" are unconfirmed. That needs a sandbox seller account and eBay developer keys.
+Verified honestly: 47 new unit tests (XML parser, request and response handling, upsert and linking, route errors); type check, lint, production build and the full unit suite pass (392 passed, 26 skipped). A browser run against a local stand-in for eBay's server covered the first sync, tabs and sorting, a second sync with changed watchers and a vanished listing, a rejected login, an outage and the phone layout. The first version was only run against a stand-in server; it has since been run against eBay's real sandbox (see the next entry).
 
 ## 2026-12-20 — A clear finish, and a tidier sidebar (UI plan Phase E4 and E1, branch `claude/island-ui-pages`, not yet merged)
 

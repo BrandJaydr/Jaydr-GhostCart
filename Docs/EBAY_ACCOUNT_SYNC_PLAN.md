@@ -2,7 +2,11 @@
 
 Status: steps 1 and 2 of §7 are built (2026-12-20, branch `claude/island-ui-pages`). Steps 3 to 6 are not started.
 
-**What is and isn't verified.** The client, upsert, "Sync now" route and the Selling on eBay page are covered by unit tests against fixtures shaped like eBay's `GetMyeBaySelling` responses, and by a browser run against a local stand-in server that speaks the same XML. None of it has run against real eBay yet. The fixtures were written from eBay's documentation, not recorded from the sandbox, and the error codes (931, 932, 21916984, 21917053, 218050) are from memory. Both need checking once sandbox keys and a test seller account are available (§8).
+**What is and isn't verified.** Checked against eBay's real sandbox on 2026-12-20 (an OAuth user token for a test seller; three test listings created through `AddFixedPriceItem` and `AddItem`):
+
+- Confirmed: the request shape, the `X-EBAY-API-IAF-TOKEN` header, and that a bad token gives HTTP 200 with `Ack=Failure` and error code **931** (treated as "reconnect"). An empty account returns no list element at all; the parser handles it.
+- Found and fixed: eBay sends no `EndTime` for active listings, only `TimeLeft` (for example `P6DT23H59M13S`), and a rolling one for good-til-cancelled listings. The end time is now derived from `TimeLeft` plus the response `Timestamp`, and left empty for GTC. Watchers, bids, offers and sold are omitted when zero. Recorded responses are now fixtures (`real-sandbox-*.xml`).
+- Not yet confirmed against real eBay: the other error codes (932, 21916984, 21917053, 218050); the Sold and Unsold lists with data; watcher counts above zero (needs a second sandbox buyer account); the app's own OAuth connect and token refresh; the full Sync now click-through. Sandbox view links point at `www.ebay.com`, because that is what eBay returns.
 
 ## 1. What the app does with eBay today
 

@@ -103,7 +103,17 @@ function toCents(node: XmlNode | undefined): { cents: number | null; currency: s
   return { cents: Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null, currency: node?.attrs.currencyID ?? null };
 }
 
-function parseItem(item: XmlNode, status: SellingList, txn?: XmlNode): EbaySellingItem | null {
+/** Add an ISO-8601 duration such as P6DT23H59M13S to a timestamp. Null when either is unreadable. */
+export function addIsoDuration(asOf: string | undefined, duration: string | undefined): string | null {
+  if (!asOf || !duration) return null;
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(duration);
+  const base = Date.parse(asOf);
+  if (!m || Number.isNaN(base)) return null;
+  const [d, h, min, sec] = [m[1], m[2], m[3], m[4]].map((v) => Number(v ?? 0));
+  return new Date(base + (((d * 24 + h) * 60 + min) * 60 + sec) * 1000).toISOString();
+}
+
+function parseItem(item: XmlNode, status: SellingList, txn?: XmlNode, asOf?: string): EbaySellingItem | null {
   const itemId = textOf(item, 'ItemID');
   if (!itemId) return null;
 
@@ -139,7 +149,11 @@ function parseItem(item: XmlNode, status: SellingList, txn?: XmlNode): EbaySelli
     bidCount: toInt(textOf(sellingStatus, 'BidCount')),
     bestOfferCount: toInt(textOf(item, 'BestOfferDetails', 'BestOfferCount')),
     startTime: textOf(item, 'ListingDetails', 'StartTime') ?? null,
-    endTime: textOf(item, 'ListingDetails', 'EndTime') ?? null,
+    // Real eBay omits EndTime on active listings and sends TimeLeft (a duration) instead.
+    // Good-til-cancelled listings renew themselves, so their TimeLeft is not an end date.
+    endTime:
+      textOf(item, 'ListingDetails', 'EndTime') ??
+      (status === 'active' && textOf(item, 'ListingDuration') !== 'GTC' ? addIsoDuration(asOf, textOf(item, 'TimeLeft')) : null),
   };
 }
 
@@ -166,6 +180,7 @@ export function parseGetMyeBaySelling(xml: string, list: SellingList, requestedP
     );
   }
 
+  const asOf = textOf(root, 'Timestamp');
   const container = child(root, LIST_ELEMENT[list]);
   const items: EbaySellingItem[] = [];
 
@@ -179,7 +194,7 @@ export function parseGetMyeBaySelling(xml: string, list: SellingList, requestedP
     }
     const byId = new Map<string, EbaySellingItem>();
     for (const t of txns) {
-      const parsed = parseItem(child(t, 'Item') ?? t, 'sold', t);
+      const parsed = parseItem(child(t, 'Item') ?? t, 'sold', t, asOf);
       if (!parsed) continue;
       const seen = byId.get(parsed.itemId);
       // The same item can sell in several transactions: keep the larger count.
@@ -188,7 +203,7 @@ export function parseGetMyeBaySelling(xml: string, list: SellingList, requestedP
     items.push(...byId.values());
   } else {
     for (const it of childrenOf(container, 'ItemArray', 'Item')) {
-      const parsed = parseItem(it, list);
+      const parsed = parseItem(it, list, undefined, asOf);
       if (parsed) items.push(parsed);
     }
   }

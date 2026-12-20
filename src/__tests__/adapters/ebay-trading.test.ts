@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   EbayTradingError,
+  addIsoDuration,
   buildGetMyeBaySellingRequest,
   fetchSellingPage,
   parseGetMyeBaySelling,
@@ -172,5 +173,50 @@ describe('fetchSellingPage', () => {
       fetchSellingPage({ accessToken: 't', environment: 'sandbox', list: 'active', page: 1, fetchImpl, sleep: async () => undefined }),
     ).rejects.toMatchObject({ retryable: true, needsReconnect: false });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});
+
+// Recorded from eBay's sandbox (GetMyeBaySelling, compatibility level 1193).
+describe('parseGetMyeBaySelling: recorded from the eBay sandbox', () => {
+  const page = parseGetMyeBaySelling(fx('real-sandbox-active.xml'), 'active');
+
+  it('reads the three listings', () => {
+    expect(page.totalEntries).toBe(3);
+    expect(page.items.map((i) => i.sku).sort()).toEqual(['GC-TEST-0001', 'GC-TEST-0002', 'GC-TEST-0003']);
+  });
+
+  it('treats fields eBay omits when zero (watchers, bids, offers, sold) as 0', () => {
+    for (const i of page.items) {
+      expect([i.watchCount, i.bidCount, i.bestOfferCount, i.quantitySold]).toEqual([0, 0, 0, 0]);
+    }
+  });
+
+  it('derives the end time of an auction from TimeLeft, since eBay sends no EndTime', () => {
+    const auction = page.items.find((i) => i.listingType === 'Chinese')!;
+    // response Timestamp + P6DT23H59M13S
+    expect(auction.endTime).not.toBeNull();
+    const days = (Date.parse(auction.endTime!) - Date.parse(auction.startTime!)) / 86400000;
+    expect(days).toBeGreaterThan(6.9);
+    expect(days).toBeLessThan(7.1);
+  });
+
+  it('leaves the end time empty for a good-til-cancelled listing', () => {
+    expect(page.items.find((i) => i.sku === 'GC-TEST-0001')!.endTime).toBeNull();
+  });
+
+  it('reads an account with nothing sold as an empty page', () => {
+    const empty = parseGetMyeBaySelling(fx('real-sandbox-sold-empty.xml'), 'sold');
+    expect(empty.items).toEqual([]);
+  });
+});
+
+describe('addIsoDuration', () => {
+  it('adds days, hours, minutes and seconds', () => {
+    expect(addIsoDuration('2026-12-20T00:00:00.000Z', 'P1DT2H3M4S')).toBe('2026-12-21T02:03:04.000Z');
+    expect(addIsoDuration('2026-12-20T00:00:00.000Z', 'PT30M')).toBe('2026-12-20T00:30:00.000Z');
+  });
+  it('returns null when either side is missing or unreadable', () => {
+    expect(addIsoDuration(undefined, 'P1D')).toBeNull();
+    expect(addIsoDuration('2026-12-20T00:00:00.000Z', 'soon')).toBeNull();
   });
 });
