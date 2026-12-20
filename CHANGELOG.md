@@ -2,6 +2,18 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-20 — Selling on eBay: see your live listings and watchers (eBay account sync steps 1 and 2, branch `claude/island-ui-pages`, not yet merged)
+
+GhostCart can now read what a connected eBay account is selling, not only publish to it.
+
+- New **Selling** page in the sidebar, the phone dock and the command palette. Tabs for Active, Sold (last 60 days), Unsold and Ended; each row shows the photo, title (links to eBay), price, quantity, SKU, **watchers**, Best Offer or bid count and time left. Sort by most watched, ending soon or highest price. Listings that came from a GhostCart draft link back to it, matched by eBay item number or SKU.
+- **Sync now** pulls Active, Sold and Unsold lists from eBay's `GetMyeBaySelling` call and updates the table in place, so repeat syncs don't duplicate rows. An active listing that disappears from eBay is marked Ended. Nothing is ever written to eBay by this.
+- Failures say what to do. If eBay rejects the saved login, the page shows "eBay needs you to reconnect" with a Reconnect button and hides Sync now. If eBay is temporarily down, the page keeps the last data and reports a plain error without asking you to reconnect. If only the Sold or Unsold list fails, the sync keeps the rest and warns.
+- New migration `0025_ebay_account_sync.sql` (`ebay_listings` with tenant isolation, plus sync status on the eBay connection).
+- Not in this step: orders and profit, views and click-through (needs a new eBay permission, so sellers will reconnect once), and automatic scheduled syncs. They're steps 3 to 5 in `Docs/EBAY_ACCOUNT_SYNC_PLAN.md`, which now records what is built.
+
+Verified honestly: 47 new unit tests (XML parser, request and response handling, upsert and linking, route errors); type check, lint, production build and the full unit suite pass (392 passed, 26 skipped). A browser run against a local stand-in for eBay's server covered the first sync, tabs and sorting, a second sync with changed watchers and a vanished listing, a rejected login, an outage and the phone layout. **It has not been run against real eBay.** The test responses were written from eBay's documentation, and the eBay error codes used to tell "reconnect" from "try again" are unconfirmed. That needs a sandbox seller account and eBay developer keys.
+
 ## 2026-12-20 — A clear finish, and a tidier sidebar (UI plan Phase E4 and E1, branch `claude/island-ui-pages`, not yet merged)
 
 - After **Save & mark ready**, the draft's action box turns into a finish card: a tick, "Ready for eBay", and one main button, **Export eBay CSV**, with a line on where to upload it (Seller Hub → Reports → Uploads). "Move back to draft" is a quiet link underneath. If anything on the checklist is still missing, the card says how many items and warns that eBay may reject the file. Editing a ready draft shows "Save changes".

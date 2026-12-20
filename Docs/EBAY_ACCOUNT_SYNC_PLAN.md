@@ -1,6 +1,8 @@
 # eBay account sync: plan
 
-Status: proposal (2026-12-19). Nothing here is built yet.
+Status: steps 1 and 2 of §7 are built (2026-12-20, branch `claude/island-ui-pages`). Steps 3 to 6 are not started.
+
+**What is and isn't verified.** The client, upsert, "Sync now" route and the Selling on eBay page are covered by unit tests against fixtures shaped like eBay's `GetMyeBaySelling` responses, and by a browser run against a local stand-in server that speaks the same XML. None of it has run against real eBay yet. The fixtures were written from eBay's documentation, not recorded from the sandbox, and the error codes (931, 932, 21916984, 21917053, 218050) are from memory. Both need checking once sandbox keys and a test seller account are available (§8).
 
 ## 1. What the app does with eBay today
 
@@ -111,8 +113,8 @@ Migration `0025_ebay_account_sync.sql` (all tables tenant-scoped, with RLS like 
 
 ## 7. Build order
 
-1. Migration 0025, the Trading API client for `GetMyeBaySelling` (XML request/response, paging), and the upsert. Tested against recorded sandbox responses.
-2. Sync now, plus the Selling on eBay page (listings and watchers).
+1. **Built.** Migration 0025 (`ebay_listings`, plus `last_sync_at`, `last_sync_error` and `needs_reconnect` on `marketplace_connections`), the Trading API client for `GetMyeBaySelling` (XML request/response, paging), and the upsert. The traffic and orders tables are left for steps 3 and 4, each in its own migration. `EBAY_TRADING_URL` overrides the Trading endpoint and exists only for local tests against a stand-in server.
+2. **Built.** Sync now (`POST /api/ebay/sync`), plus the Selling on eBay page at `/selling` (listings and watchers, status tabs, sort by watchers, ending soon or price, link to the matching GhostCart draft).
 3. Fulfillment `getOrders`, sales on the dashboard, and real profit.
 4. Add `sell.analytics.readonly` to the connect flow, a reconnect banner, the traffic sync and the traffic columns.
 5. The worker schedule and the "Needs attention" rules.

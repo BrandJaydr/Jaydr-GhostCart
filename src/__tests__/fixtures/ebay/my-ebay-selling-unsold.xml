@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GetMyeBaySellingResponse xmlns="urn:ebay:apis:eBLBaseComponents">
+  <Ack>Warning</Ack>
+  <Errors><ShortMessage>Heads up</ShortMessage><SeverityCode>Warning</SeverityCode><ErrorCode>1</ErrorCode></Errors>
+  <UnsoldList>
+    <ItemArray>
+      <Item>
+        <ItemID>110000000020</ItemID>
+        <Title>Unsold lamp</Title>
+        <SellingStatus><CurrentPrice currencyID="USD">19.00</CurrentPrice><QuantitySold>0</QuantitySold></SellingStatus>
+        <Quantity>1</Quantity>
+        <WatchCount>0</WatchCount>
+      </Item>
+    </ItemArray>
+    <PaginationResult><TotalNumberOfPages>1</TotalNumberOfPages><TotalNumberOfEntries>1</TotalNumberOfEntries></PaginationResult>
+  </UnsoldList>
+</GetMyeBaySellingResponse>

@@ -37,3 +37,18 @@ export function marketplaceName(id: string | null | undefined): string {
   if (!id) return '—';
   return MARKETPLACE_NAMES[id.toLowerCase()] ?? id.charAt(0).toUpperCase() + id.slice(1);
 }
+
+/** "3d 4h left", "5h left", "20m left" for a future time; "Ended" once past; "—" when unknown. */
+export function formatTimeLeft(iso: string | null | undefined, now: number = Date.now()): string {
+  if (!iso) return '—';
+  const end = new Date(iso).getTime();
+  if (Number.isNaN(end)) return '—';
+  const ms = end - now;
+  if (ms <= 0) return 'Ended';
+  const minutes = Math.floor(ms / 60000);
+  if (minutes < 60) return `${Math.max(1, minutes)}m left`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h left`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ${hours % 24}h left`;
+}

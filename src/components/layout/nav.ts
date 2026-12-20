@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Package,
   Settings,
+  Store,
   UploadCloud,
   type LucideIcon,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { label: 'Import', href: '/import', icon: UploadCloud },
   { label: 'Products', href: '/products', icon: Package },
   { label: 'Listings', href: '/listings', icon: FileText },
+  { label: 'Selling', href: '/selling', icon: Store },
 ];
 
 export const LATER_NAV: NavItem[] = [

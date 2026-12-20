@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GetMyeBaySellingResponse xmlns="urn:ebay:apis:eBLBaseComponents">
+  <Timestamp>2026-12-20T10:00:00.000Z</Timestamp>
+  <Ack>Success</Ack>
+  <Version>1193</Version>
+  <ActiveList>
+    <ItemArray>
+      <Item>
+        <ItemID>110000000001</ItemID>
+        <Title>Women&apos;s Shoulder Bag &amp; Crossbody, Leather Look</Title>
+        <SKU>GC-44d121e5</SKU>
+        <ListingType>FixedPriceItem</ListingType>
+        <ListingDetails>
+          <StartTime>2026-12-01T08:00:00.000Z</StartTime>
+          <EndTime>2027-01-30T08:00:00.000Z</EndTime>
+          <ViewItemURL>https://www.ebay.com/itm/110000000001</ViewItemURL>
+        </ListingDetails>
+        <SellingStatus>
+          <CurrentPrice currencyID="USD">24.99</CurrentPrice>
+          <QuantitySold>2</QuantitySold>
+          <BidCount>0</BidCount>
+        </SellingStatus>
+        <Quantity>5</Quantity>
+        <QuantityAvailable>3</QuantityAvailable>
+        <WatchCount>14</WatchCount>
+        <BestOfferDetails><BestOfferCount>2</BestOfferCount><BestOfferEnabled>true</BestOfferEnabled></BestOfferDetails>
+        <PictureDetails><GalleryURL>https://i.ebayimg.com/images/g/aaa/s-l140.jpg</GalleryURL></PictureDetails>
+      </Item>
+      <Item>
+        <ItemID>110000000002</ItemID>
+        <Title>Vintage Watch (auction)</Title>
+        <ListingType>Chinese</ListingType>
+        <ListingDetails>
+          <StartTime>2026-12-18T08:00:00.000Z</StartTime>
+          <EndTime>2026-12-25T08:00:00.000Z</EndTime>
+          <ViewItemURL>https://www.ebay.com/itm/110000000002</ViewItemURL>
+        </ListingDetails>
+        <SellingStatus>
+          <CurrentPrice currencyID="GBP">120.50</CurrentPrice>
+          <QuantitySold>0</QuantitySold>
+          <BidCount>7</BidCount>
+        </SellingStatus>
+        <Quantity>1</Quantity>
+        <WatchCount>31</WatchCount>
+      </Item>
+      <Item>
+        <ItemID>110000000003</ItemID>
+        <Title><![CDATA[Cable <USB-C> 2m]]></Title>
+        <SellingStatus><CurrentPrice currencyID="USD">4.5</CurrentPrice><QuantitySold>0</QuantitySold></SellingStatus>
+        <Quantity>10</Quantity>
+      </Item>
+    </ItemArray>
+    <PaginationResult>
+      <TotalNumberOfPages>2</TotalNumberOfPages>
+      <TotalNumberOfEntries>5</TotalNumberOfEntries>
+    </PaginationResult>
+  </ActiveList>
+</GetMyeBaySellingResponse>
