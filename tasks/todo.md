@@ -7,6 +7,14 @@
 
 ## Changelog
 
+### 2026-12-20 — Owner direction: lanes on ice until cards; island conflicts DENIED FOR NOW (ERR-088)
+
+Owner (direct turn ~12:19 PM ET): protect the Dec 14 merge round (#182 slice 1 cards into team/builders d1f8d2e0; #183/#184 into team/oracles) — anything conflicting is denied for now; lanes on ice until the slice 1 live gate; fast-building island lane takes no further action. Lead audit same day: nothing merged Dec 19-20; master 94e8f01a. Island head 26b0ccc (Dec 20, sync step 3) adds migration 0026 with a competing `ebay_orders` schema vs slice 1 0018 (ERR-088), extends ERR-087 numbering collision to 0018-0026, trial-merge conflict in Sidebar.tsx — all denied for now, no renumber/PR work until owner lifts the freeze after cards. Draft PR #181 clean, owner-gated. 12 open issues audited: #180 active; #172/#165/#160/#161 relevant, parked; design five parked; #121 + #101 stale candidates for owner decision. No checkbox flips.
+
+### 2026-12-20 — Sweep #207: Claude island eBay account sync ACCEPTED ON BRANCH, NOT DONE (ERR-087 migration collision); draft #181 refreshed
+
+Master unchanged at 94e8f01a. Claude `claude/island-ui-pages` +2 commits Dec 19 night ET (57de1fe8 UI finish card/sidebar; 3d1f5c9e eBay Selling page + GetMyeBaySelling sync + migration 0025): Lead read the diff, schema-checked columns against branch migrations, re-ran 47/47 new tests, tsc clean; DB tests are mock-only and nothing has run against real eBay, so live verification stays OWNER-GATED. ERR-087: island 0018_auth_accounts collides with team/builders 0018_ebay_orders — renumber before merge; PR + board post required before merge. Draft PR #181 head e5c9a2aa (master-merge refresh, Netlify preview), content unchanged, merge owner-gated. Issue #180 unchanged; slice 1 live gate still owed (ERR-081). No checkbox flips.
+
 ### 2026-12-15 — Sweep #206: owner merge round verified (#182 → team/builders, #183/#184 → team/oracles); ERR-083 CLOSED
 
 PR #182 (GC-206 slice 1 graphical order cards, head a129a5cf) merged into `team/builders` (d1f8d2e0); Oracle PRs #183/#184 merged into `team/oracles`. Lead verified branch heads live; ERR-083 closed at merge. Master unchanged; issue #180 still open — slice 1 not done until the owner-gated live gate (migration 0018 live + Dec 11 paid order visible in-app). No new builder output; only open PR is draft #181. No checkbox flips.
