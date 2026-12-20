@@ -6,7 +6,9 @@ import { authOptions } from '@/lib/auth/config';
 import { withTenant } from '@/lib/db/index';
 import { formatMoney, formatRelative, formatTimeLeft } from '@/lib/format';
 import { ProductThumb } from '@/components/ui/ProductThumb';
+import { loadSales, parseRange } from '@/lib/ebay/sales';
 import { ConnectButton, SyncButton } from './SellingActions';
+import { SalesPanel } from './SalesPanel';
 
 export const metadata: Metadata = { title: 'Selling on eBay' };
 export const dynamic = 'force-dynamic';
@@ -51,10 +53,11 @@ interface Connection {
   environment: string | null;
 }
 
-export default async function SellingPage({ searchParams }: { searchParams: { status?: string; sort?: string } }) {
+export default async function SellingPage({ searchParams }: { searchParams: { status?: string; sort?: string; days?: string } }) {
   const session = await getServerSession(authOptions);
   const tenantId = session?.user?.tenantId as string;
 
+  const showSales = searchParams.status === 'sales';
   const status: Status = (STATUSES as readonly string[]).includes(searchParams.status ?? '') ? (searchParams.status as Status) : 'active';
   const sort: SortKey = searchParams.sort && searchParams.sort in SORTS ? (searchParams.sort as SortKey) : status === 'active' ? 'watchers' : 'recent';
 
@@ -88,6 +91,8 @@ export default async function SellingPage({ searchParams }: { searchParams: { st
     }
     return { conn: c.rows[0] as Connection | undefined, counts, watchers, rows: r.rows as Row[] };
   });
+
+  const sales = showSales && conn ? await loadSales(tenantId, parseRange(searchParams.days)) : null;
 
   const environment = process.env.EBAY_ENVIRONMENT === 'production' ? 'production' : 'sandbox';
   const tabHref = (s: Status) => `/selling?status=${s}`;
@@ -143,7 +148,7 @@ export default async function SellingPage({ searchParams }: { searchParams: { st
             </div>
           )}
 
-          {total > 0 && (
+          {total > 0 && !showSales && (
             <div className="grid grid-cols-3 gap-3">
               <Stat label="Active" value={counts.active} />
               <Stat label="Watchers" value={watchers} hint="across active items" />
@@ -158,16 +163,25 @@ export default async function SellingPage({ searchParams }: { searchParams: { st
                   <Link
                     key={s}
                     href={tabHref(s)}
-                    aria-current={s === status ? 'page' : undefined}
+                    aria-current={!showSales && s === status ? 'page' : undefined}
                     className={`flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-sm ${
-                      s === status ? 'bg-[var(--accent-soft)] font-semibold text-accent' : 'text-muted-foreground hover:bg-island-muted hover:text-foreground'
+                      !showSales && s === status ? 'bg-[var(--accent-soft)] font-semibold text-accent' : 'text-muted-foreground hover:bg-island-muted hover:text-foreground'
                     }`}
                   >
                     {STATUS_LABEL[s]} <span className="tabular-nums text-xs">{counts[s]}</span>
                   </Link>
                 ))}
+                <Link
+                  href="/selling?status=sales"
+                  aria-current={showSales ? 'page' : undefined}
+                  className={`flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-sm ${
+                    showSales ? 'bg-[var(--accent-soft)] font-semibold text-accent' : 'text-muted-foreground hover:bg-island-muted hover:text-foreground'
+                  }`}
+                >
+                  Sales &amp; profit
+                </Link>
               </nav>
-              {status === 'active' && rows.length > 1 && (
+              {!showSales && status === 'active' && rows.length > 1 && (
                 <nav aria-label="Sort" className="flex items-center gap-1 text-xs text-muted-foreground">
                   {(['watchers', 'ending', 'price'] as const).map((k) => (
                     <Link
@@ -183,7 +197,7 @@ export default async function SellingPage({ searchParams }: { searchParams: { st
               )}
             </div>
 
-            {rows.length === 0 ? (
+            {showSales ? null : rows.length === 0 ? (
               <div className="flex flex-col items-center p-10 text-center">
                 {total === 0 ? (
                   <>
@@ -242,6 +256,8 @@ export default async function SellingPage({ searchParams }: { searchParams: { st
               </ul>
             )}
           </div>
+
+          {sales && <SalesPanel report={sales} />}
         </>
       )}
     </div>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sync = vi.fn();
-vi.mock('@/lib/ebay/sync-listings', () => ({ syncEbayListings: (...a: unknown[]) => sync(...a) }));
+vi.mock('@/lib/ebay/sync-account', () => ({ syncEbayAccount: (...a: unknown[]) => sync(...a) }));
 vi.mock('@/lib/auth/tenant', () => ({ getAuthenticatedTenantId: vi.fn(async () => '00000000-0000-0000-0000-000000000001') }));
 
 const { POST } = await import('@/app/api/ebay/sync/route');

@@ -1,6 +1,6 @@
 # eBay account sync: plan
 
-Status: steps 1 and 2 of §7 are built (2026-12-20, branch `claude/island-ui-pages`). Steps 3 to 6 are not started.
+Status: steps 1 to 3 of §7 are built (2026-12-20, branch `claude/island-ui-pages`). Steps 4 to 6 are not started.
 
 **What is and isn't verified.** Checked against eBay's real sandbox on 2026-12-20 (an OAuth user token for a test seller; three test listings created through `AddFixedPriceItem` and `AddItem`):
 
@@ -119,7 +119,12 @@ Migration `0025_ebay_account_sync.sql` (all tables tenant-scoped, with RLS like 
 
 1. **Built.** Migration 0025 (`ebay_listings`, plus `last_sync_at`, `last_sync_error` and `needs_reconnect` on `marketplace_connections`), the Trading API client for `GetMyeBaySelling` (XML request/response, paging), and the upsert. The traffic and orders tables are left for steps 3 and 4, each in its own migration. `EBAY_TRADING_URL` overrides the Trading endpoint and exists only for local tests against a stand-in server.
 2. **Built.** Sync now (`POST /api/ebay/sync`), plus the Selling on eBay page at `/selling` (listings and watchers, status tabs, sort by watchers, ending soon or price, link to the matching GhostCart draft).
-3. Fulfillment `getOrders`, sales on the dashboard, and real profit.
+3. **Built.** Fulfillment `getOrders` (migration 0026: `ebay_orders`, `ebay_order_lines`), a Sales & profit tab on the Selling page and a dashboard widget. Sync now reads listings, then orders. Incremental: the first run reads 90 days, later runs read what changed since the last run (with an hour of overlap), tracked in `polling_state`. `EBAY_REST_URL` overrides the REST host for tests only.
+   - Profit = items + shipping the buyer paid − eBay fees − refunds − supplier cost. eBay-collected tax is never income.
+   - Supplier cost is captured per order line the first time it can be worked out and then kept, so a later supplier price change doesn't rewrite past profit. It comes from the GhostCart product behind the listing, found by eBay item id or SKU; for a product with variations only a SKU that matches a variation counts. A cost in another currency is not converted. Anything that can't be priced shows "Cost unknown" and is left out of the profit total; it is never treated as zero.
+   - Not subtracted, because GhostCart doesn't know them: postage paid to a carrier, ad fees and returns that eBay doesn't report as refunds. A fully refunded order is shown as Refunded and left out of profit; cancelled orders are shown as Cancelled.
+   - Privacy: only the buyer's country is stored. Buyer name, username and address are dropped when the order is read, and the raw order is not saved.
+   - **Not yet checked against real eBay.** The sandbox has no orders (it needs a second, buyer, account), and this session's network only injects the Trading API header, so the Fulfillment call has not been made for real. The JSON shape comes from eBay's documentation. Two assumptions to confirm on the first real order: that `lineItemCost` is the line total (price × quantity), and that `totalMarketplaceFee` is present on the order. The sync warns when an order's lines don't add up to its item subtotal.
 4. Add `sell.analytics.readonly` to the connect flow, a reconnect banner, the traffic sync and the traffic columns.
 5. The worker schedule and the "Needs attention" rules.
 6. Later: notifications instead of polling, and price or Best Offer actions straight from the table (needs the write scopes we already have).

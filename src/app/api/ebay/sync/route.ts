@@ -1,7 +1,7 @@
 import { apiError, apiSuccess } from '@/lib/api/response';
 import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 import { EbaySyncError } from '@/lib/ebay/connection';
-import { syncEbayListings } from '@/lib/ebay/sync-listings';
+import { syncEbayAccount } from '@/lib/ebay/sync-account';
 
 // A full sync of a big account can take a while; give it room on hosts that cap functions.
 export const maxDuration = 60;
@@ -9,14 +9,14 @@ export const maxDuration = 60;
 /**
  * POST /api/ebay/sync
  * Read the connected eBay account's listings (active, sold, unsold) with
- * watcher counts into GhostCart. Runs inline, so it works without the worker.
+ * watcher counts, then its orders, into GhostCart. Runs inline, so it works without the worker.
  */
 export async function POST() {
   const tenantId = await getAuthenticatedTenantId();
   if (!tenantId) return apiError('Unauthorized', null, 401);
 
   try {
-    const summary = await syncEbayListings(tenantId);
+    const summary = await syncEbayAccount(tenantId);
     return apiSuccess(summary);
   } catch (err) {
     if (err instanceof EbaySyncError) {

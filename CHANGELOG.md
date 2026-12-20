@@ -2,6 +2,18 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-20 — eBay orders and real profit (eBay account sync step 3, branch `claude/island-ui-pages`, not yet merged)
+
+- **Sync now** now also reads your eBay orders. No reconnect needed: GhostCart already asked for the order permission.
+- New **Sales & profit** tab on the Selling page, with 7, 30 or 90 days: profit, sales, eBay fees and order count, then each order with its fees, supplier cost and profit. A small **eBay sales, last 30 days** widget on the dashboard links to it, and appears once there are orders.
+- Profit is what the buyer paid for the items and shipping, minus eBay's fees, refunds and what the item cost you from the supplier. Tax eBay collects is not counted as income. Supplier cost is taken from the GhostCart product behind the listing and kept at the time of sale, so a later supplier price change doesn't change past profit.
+- It doesn't guess. An order whose item can't be matched to a GhostCart product shows "Cost unknown" and is left out of the profit figure, with a note saying how many. Fully refunded orders show as Refunded and cancelled ones as Cancelled, and neither counts. Postage you pay a carrier isn't included, because GhostCart doesn't know it.
+- Only the buyer's country is stored. Buyer names, usernames and addresses are never saved.
+- Also fixed: on a phone, a long title in the dashboard's Recent imports or Recent listings box could make the whole page scroll sideways.
+- New migration `0026_ebay_orders.sql`. 54 new unit tests (445 passing).
+
+Verified honestly: unit tests, and a browser run against a local stand-in for eBay checked the numbers by hand (profit $31.02 from five sample orders), the supplier-cost snapshot, incremental syncing, the reconnect banner and the phone layout. **The orders call has not been made against real eBay**: the sandbox has no orders yet (a second buyer account is needed), and two details of eBay's order format are unconfirmed (see `Docs/EBAY_ACCOUNT_SYNC_PLAN.md`).
+
 ## 2026-12-20 — Selling page checked against eBay's real sandbox
 
 - Ran the Selling on eBay sync's request and parser against eBay's sandbox with a test seller and three test listings (fixed price with Best Offer, fixed price, auction). Listings, prices, quantities, SKUs and photos all read correctly; empty Sold and Unsold lists work; a bad token gives error 931, which the app treats as "reconnect".

@@ -9,6 +9,7 @@ import {
 import { authOptions } from '@/lib/auth/config';
 import { getDashboardSummary, type DashboardSummary } from '@/lib/dashboard/summary';
 import { formatMoney, formatRelative, marketplaceName } from '@/lib/format';
+import { loadSales, type SalesReport } from '@/lib/ebay/sales';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { ProductThumb } from '@/components/ui/ProductThumb';
 
@@ -153,6 +154,18 @@ export default async function DashboardPage() {
     }
   }
 
+  // eBay sales are optional: no orders (or a failed read) simply hides the widget.
+  let sales: SalesReport | null = null;
+  if (tenantId) {
+    try {
+      const r = await loadSales(tenantId, 30, 0);
+      const t = r.totals;
+      if (t.orders + t.refundedOrders + t.cancelledOrders + t.otherCurrencyOrders > 0) sales = r;
+    } catch (err) {
+      console.error('[dashboard] eBay sales failed:', (err as Error).message);
+    }
+  }
+
   return (
     <div className="space-y-3">
       <section className="flex flex-col gap-3 px-1 pt-2 sm:flex-row sm:items-end sm:justify-between">
@@ -195,12 +208,41 @@ export default async function DashboardPage() {
             />
           </section>
 
-          <section className="grid gap-3 lg:grid-cols-3">
+          {sales && (
+            <section aria-label="eBay sales">
+              <Link href="/selling?status=sales" className="widget flex flex-col gap-3 transition-transform hover:-translate-y-0.5 sm:flex-row sm:items-center sm:justify-between">
+                <span>
+                  <span className="widget-title">eBay sales, last 30 days</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {sales.totals.unknownCostOrders > 0
+                      ? `${sales.totals.unknownCostOrders} of ${sales.totals.orders} orders have no supplier cost yet`
+                      : 'After eBay fees and supplier cost'}
+                  </span>
+                </span>
+                <span className="grid grid-cols-3 gap-4 sm:gap-8 sm:text-right">
+                  <span>
+                    <span className="block text-xs text-muted-foreground">Profit</span>
+                    <span className="text-lg font-semibold tabular-nums sm:text-xl">{formatMoney(sales.totals.profitCents, sales.totals.currency)}</span>
+                  </span>
+                  <span>
+                    <span className="block text-xs text-muted-foreground">Sales</span>
+                    <span className="text-lg font-semibold tabular-nums sm:text-xl">{formatMoney(sales.totals.revenueCents, sales.totals.currency)}</span>
+                  </span>
+                  <span>
+                    <span className="block text-xs text-muted-foreground">Orders</span>
+                    <span className="text-lg font-semibold tabular-nums sm:text-xl">{sales.totals.orders}</span>
+                  </span>
+                </span>
+              </Link>
+            </section>
+          )}
+
+          <section className="grid grid-cols-1 gap-3 lg:grid-cols-3">
             <ImportsChart data={summary.importsByDay} />
             <PipelineWidget s={summary} />
           </section>
 
-          <section className="grid gap-3 lg:grid-cols-2">
+          <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <div className="widget">
               <div className="flex items-center justify-between">
                 <p className="widget-title">Recent imports</p>

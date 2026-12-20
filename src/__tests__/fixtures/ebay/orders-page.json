@@ -1,0 +1,65 @@
+{
+  "href": "https://api.ebay.com/sell/fulfillment/v1/order?limit=200&offset=0",
+  "total": 3,
+  "limit": 200,
+  "offset": 0,
+  "orders": [
+    {
+      "orderId": "11-11111-11111",
+      "creationDate": "2026-12-10T10:00:00.000Z",
+      "lastModifiedDate": "2026-12-11T09:00:00.000Z",
+      "orderFulfillmentStatus": "FULFILLED",
+      "orderPaymentStatus": "PAID",
+      "buyer": { "username": "should-never-be-stored" },
+      "pricingSummary": {
+        "priceSubtotal": { "value": "24.99", "currency": "USD" },
+        "deliveryCost": { "value": "5.00", "currency": "USD" },
+        "tax": { "value": "2.10", "currency": "USD" },
+        "total": { "value": "32.09", "currency": "USD" }
+      },
+      "cancelStatus": { "cancelState": "NONE_REQUESTED", "cancelRequests": [] },
+      "paymentSummary": { "refunds": [] },
+      "totalMarketplaceFee": { "value": "3.97", "currency": "USD" },
+      "fulfillmentStartInstructions": [
+        { "shippingStep": { "shipTo": { "fullName": "Should Never Be Stored", "contactAddress": { "addressLine1": "1 Private St", "countryCode": "us" } } } }
+      ],
+      "lineItems": [
+        { "lineItemId": "10001", "legacyItemId": "110000000001", "title": "Women's Shoulder Bag", "sku": "GC-44d121e5", "quantity": 1, "lineItemCost": { "value": "24.99", "currency": "USD" } }
+      ]
+    },
+    {
+      "orderId": "22-22222-22222",
+      "creationDate": "2026-12-12T15:30:00.000Z",
+      "lastModifiedDate": "2026-12-12T15:30:00.000Z",
+      "orderFulfillmentStatus": "NOT_STARTED",
+      "orderPaymentStatus": "PAID",
+      "pricingSummary": {
+        "priceSubtotal": { "value": "9.00", "currency": "USD" },
+        "deliveryCost": { "value": "0.00", "currency": "USD" },
+        "total": { "value": "9.00", "currency": "USD" }
+      },
+      "cancelStatus": { "cancelState": "NONE_REQUESTED" },
+      "paymentSummary": { "refunds": [ { "amount": { "value": "9.00", "currency": "USD" } } ] },
+      "totalMarketplaceFee": { "value": "1.20", "currency": "USD" },
+      "fulfillmentStartInstructions": [ { "shippingStep": { "shipTo": { "contactAddress": { "countryCode": "CA" } } } } ],
+      "lineItems": [
+        { "lineItemId": "20001", "legacyItemId": "110000000002", "title": "USB-C Cable", "sku": "GC-CABLE", "quantity": 2, "lineItemCost": { "value": "9.00", "currency": "USD" } }
+      ]
+    },
+    {
+      "orderId": "33-33333-33333",
+      "creationDate": "2026-12-13T08:00:00.000Z",
+      "orderFulfillmentStatus": "NOT_STARTED",
+      "orderPaymentStatus": "PAID",
+      "pricingSummary": {
+        "priceSubtotal": { "value": "50.00", "currency": "USD" },
+        "total": { "value": "50.00", "currency": "USD" }
+      },
+      "cancelStatus": { "cancelState": "CANCELED" },
+      "totalMarketplaceFee": { "value": "0.00", "currency": "USD" },
+      "lineItems": [
+        { "lineItemId": "30001", "legacyItemId": "110000000003", "title": "Auction thing", "quantity": 1, "lineItemCost": { "value": "30.00", "currency": "USD" } }
+      ]
+    }
+  ]
+}

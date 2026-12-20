@@ -21,9 +21,15 @@ export function SyncButton({ label = 'Sync now', primary = false }: { label?: st
         router.refresh();
         return;
       }
-      const s = body.data as { active: number; sold: number; unsold: number; partial: boolean; warnings: string[] };
+      const s = body.data as {
+        active: number; sold: number; unsold: number; partial: boolean; warnings: string[];
+        orders: { synced: number } | null;
+      };
       if (s.partial) toast.error('Synced, with a problem', s.warnings[0]);
-      else toast.success('Synced with eBay', `${s.active} active, ${s.sold} sold, ${s.unsold} unsold`);
+      else {
+        const orders = s.orders ? `, ${s.orders.synced} order${s.orders.synced === 1 ? '' : 's'}` : '';
+        toast.success('Synced with eBay', `${s.active} active, ${s.sold} sold, ${s.unsold} unsold${orders}`);
+      }
       router.refresh();
     } finally {
       setBusy(false);
