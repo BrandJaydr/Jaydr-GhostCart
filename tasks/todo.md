@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-21 — Sweep #212: PR #185 Oracle weekly review ACCEPTED AS A RECORD (ERR-089/090 queued behind slice 1)
+
+Oracle weekly support review (PR #185, head ce64c407, base `team/oracles`, report-only) accepted as a record; Lead verified all three findings in master 587da278: false "moved to DLQ" alert when the dead-letter insert fails (ERR-089, medium) and per-field re-reads of the same product row in the corrections route (ERR-090, low), both queued behind GC-206 slice 1 under the freeze; stale import-worker comment (low) noted only. Master unchanged; draft PR #181 unchanged; island branch unchanged since sweep #211; builders/island stay on ice, live gate still owed. No checkbox flips.
+
 ### 2026-12-20 — Suggestion Board created; checking lanes stay active under the freeze
 
 Owner direction ~12:24 PM ET refining the lanes-on-ice freeze: new Suggestion Board on the job board (§6.1) — Oracle researches competitor features / seller-platform APIs / app improvements, Lead transcribes suggestions onto the board during sweeps then closes the Oracle PR or updates their branch, Oracle overwrites its last suggestion once taken, owner-approved suggestions become GitHub issues. Oracle = RESEARCH; Security bots/Sentinels = ACTIVE CHECKS (vulnerabilities, dependencies, SQL injection, code issues; fixes frozen behind slice 1); Bug Fixer = ACTIVE CHECKS (code bugs + wide online known-bug search; no fix merges until cards). Builders + island lane stay PAUSED; protected Dec 14 merge denial (ERR-087/ERR-088) unchanged. Only open PR is draft #181 (owner-gated status map, not a suggestion PR) — nothing transcribed or closed. Suggestion Board seeded empty.
