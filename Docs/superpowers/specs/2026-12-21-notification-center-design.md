@@ -151,6 +151,15 @@ Environment variables. Each channel is simply hidden until its settings exist:
 - **Two runs at once.** The worker and a scheduled ping could overlap. Claim work with `UPDATE ... SET emailed_at = now() WHERE ... RETURNING` (and the same for WhatsApp) so a notice is sent once even if two runs race; rate limits are checked in the same statement on `notification_prefs`.
 - **Existing alerts.** Mirror `alert_events` at the point where they're written (`src/lib/alerts/index.ts`), not by copying old rows.
 
-## 14. Left to the builder
+## 14. Looking ahead: supplier chat (piece 7)
+
+Recorded here so this piece leaves the right hooks. Nothing below is built in this piece.
+
+- **Chatwoot as an optional sidecar.** Chatwoot is an open-source shared inbox (Rails, Postgres, Redis, Docker) with an official WhatsApp Cloud API channel, plus Telegram, Messenger and email. GhostCart would connect to it when configured (one Chatwoot account per workspace, through its Platform API and webhooks) and turn its "new message" events into `message` notices through `createNotice`. It needs an always-on host (about 2-4 GB RAM), so it stays optional and hidden when not configured.
+- **Only the official WhatsApp channel.** Unofficial WhatsApp gateways (WhatsApp Web emulators such as Evolution API or WAHA) and the Matrix WhatsApp/Messenger bridges risk getting the seller's number banned, so they are not used.
+- **Counterparty rules still apply.** WhatsApp's business API may start a conversation only with someone who has opted in, through approved templates. Telegram and Messenger bots can only reply to someone who wrote first. So supplier outreach starts as a "Message on WhatsApp" link (`wa.me` with prefilled text) that GhostCart logs; an in-app inbox only fills once a supplier has replied to the number set up for it. AliExpress has no public buyer-messaging API, so it stays a link-out.
+- **What this piece must leave in place:** `createNotice` accepts `type: 'message'` and `source: 'whatsapp'`, and message text is never put in emails, push alerts or WhatsApp notifications (section 4).
+
+## 15. Left to the builder
 
 Icons, exact copy, panel layout details, the service worker's caching (none beyond what push needs), the SMTP library (nodemailer) and push library (web-push), and how the delivery job is split into files.
