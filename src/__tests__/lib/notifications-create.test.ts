@@ -67,6 +67,15 @@ describe('createNotice', () => {
     expect(rows[0]).toMatchObject({ id: 'g1', isRegroup: true });
   });
 
+  it('puts a regrouped notice back in line for email and WhatsApp, so the new ones are not lost', async () => {
+    users = [{ id: 'u1', channels: null }];
+    existingGroup = { id: 'g1', group_count: 1, pushed_at: null };
+    await createNotice({ ...base, groupKey: 'ebay-orders', count: 1, groupTitle: (n) => `${n} new eBay orders` });
+    const sql = updates()[0].sql;
+    expect(sql).toMatch(/emailed_at\s*=\s*NULL/);
+    expect(sql).toMatch(/whatsapp_at\s*=\s*NULL/);
+  });
+
   it('adds the batch size to a group, and titles a new grouped row for its count', async () => {
     users = [{ id: 'u1', channels: null }];
     existingGroup = { id: 'g1', group_count: 1, pushed_at: null };

@@ -71,6 +71,15 @@ describe('shouldShowPrompt', () => {
 });
 
 describe('getPrefs / savePrefs', () => {
+  it('takes a per-user lock before reading, so two quick saves cannot undo each other', async () => {
+    prefsRow = { channels: {}, email_enabled: false, prompt_state: 'unasked', prompt_declines: 0 };
+    await savePrefs('t', 'u', { emailEnabled: true });
+    const lock = queries.findIndex((q) => q.sql.includes('pg_advisory_xact_lock'));
+    const read = queries.findIndex((q) => q.sql.includes('FROM notification_prefs WHERE user_id'));
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(read).toBeGreaterThan(lock);
+    expect(queries[lock].params).toEqual(['notification-prefs:u']);
+  });
   it('returns defaults when the user has no row', async () => {
     const p = await getPrefs('t', 'u');
     expect(p).toMatchObject({

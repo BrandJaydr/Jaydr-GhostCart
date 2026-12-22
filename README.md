@@ -147,7 +147,7 @@ npm run secrets:rotate       # back up + regenerate secrets in .env
 
 Everything lands in the in-app inbox (the bell and `/notifications`). To also reach people when they are away,
 set the variables in `.env.example` under **Notifications**: `WEB_PUSH_*` (browser alerts; `npm run gen:vapid`
-prints a key pair), `SMTP_*` + `EMAIL_FROM` (email digest) and `WHATSAPP_*` (WhatsApp alerts). A channel whose
+prints a key pair; alerts only go to the real browser push services, `WEB_PUSH_EXTRA_HOSTS` adds one), `SMTP_*` + `EMAIL_FROM` (email digest) and `WHATSAPP_*` (WhatsApp alerts). A channel whose
 variables are unset is hidden in Settings and skipped by the job, never an error.
 
 What arrives in the inbox: a welcome message; new eBay orders and buyer messages (counts only, never names or message

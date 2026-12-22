@@ -57,6 +57,9 @@ export async function getPrefs(tenantId: string, userId: string): Promise<Prefs>
 /** Merge `patch` over the stored values (channel matrices merge per type) and save. */
 export async function savePrefs(tenantId: string, userId: string, patch: Partial<Prefs>): Promise<Prefs> {
   return withTenant(tenantId, async (c) => {
+    // Two quick saves (two toggles flipped in a row) would each read the old row and the second
+    // would undo the first. The lock makes the second wait and read the first one's result.
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`notification-prefs:${userId}`]);
     const cur = fromRow((await c.query<Row>(SELECT, [userId])).rows[0]);
     const channels: ChannelMatrix = { ...cur.channels };
     for (const [type, overrides] of Object.entries(patch.channels ?? {})) {
@@ -94,3 +97,19 @@ export async function savePrefs(tenantId: string, userId: string, patch: Partial
   });
 }
 
+
+/** One "Send a test" per person per minute. Returns false when this person already sent one. */
+export async function claimTestSlot(tenantId: string, userId: string, now: Date = new Date()): Promise<boolean> {
+  const res = await withTenant(tenantId, (c) =>
+    c.query(
+      `INSERT INTO notification_prefs (user_id, tenant_id, last_test_at)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (user_id) DO UPDATE SET last_test_at = EXCLUDED.last_test_at
+        WHERE notification_prefs.last_test_at IS NULL
+           OR notification_prefs.last_test_at < EXCLUDED.last_test_at - interval '60 seconds'
+       RETURNING 1`,
+      [userId, tenantId, now],
+    ),
+  );
+  return (res.rowCount ?? 0) > 0;
+}

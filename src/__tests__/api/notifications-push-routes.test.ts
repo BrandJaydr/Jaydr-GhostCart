@@ -8,12 +8,14 @@ interface Q { sql: string; params: unknown[] }
 let queries: Q[] = [];
 let failWith: { code: string } | null = null;
 let deleted = 1;
+let throttled = false;
 vi.mock('@/lib/db/index', () => ({
   withTenant: async (_t: string, fn: (c: unknown) => unknown) =>
     fn({
       query: async (sql: string, params: unknown[] = []) => {
         queries.push({ sql, params });
         if (failWith && sql.includes('INSERT INTO push_subscriptions')) throw Object.assign(new Error('x'), failWith);
+        if (sql.includes('last_test_at')) return { rows: [], rowCount: throttled ? 0 : 1 };
         return { rows: [], rowCount: sql.includes('DELETE') ? deleted : 1 };
       },
     }),
@@ -45,12 +47,13 @@ const tenantAuth = await import('@/lib/auth/tenant');
 const req = (path: string, method: string, body: unknown) =>
   new NextRequest(`http://localhost/api/notifications/${path}`, { method, body: JSON.stringify(body) });
 
-const SUB = { endpoint: 'https://push.example/abc', keys: { p256dh: 'BPubKey', auth: 'AuthSecret' } };
+const SUB = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'BPubKey', auth: 'AuthSecret' } };
 
 beforeEach(() => {
   queries = [];
   failWith = null;
   deleted = 1;
+  throttled = false;
   sendTestPush.mockReset().mockResolvedValue(true);
   sendTestEmail.mockReset().mockResolvedValue(true);
   sendTestWhatsApp.mockReset().mockResolvedValue(true);
@@ -90,6 +93,21 @@ describe('POST /api/notifications/push', () => {
   });
 });
 
+describe('POST /api/notifications/push: where a browser says to send', () => {
+  it('refuses an address that is not a browser push service', async () => {
+    for (const endpoint of [
+      'https://127.0.0.1/x',
+      'https://169.254.169.254/latest',
+      'https://evil.example/x',
+      'https://fcm.googleapis.com.evil.example/x',
+    ]) {
+      const res = await push.POST(req('push', 'POST', { ...SUB, endpoint }));
+      expect(res.status).toBe(400);
+    }
+    expect(queries.filter((x) => x.sql.includes('INSERT INTO push_subscriptions'))).toHaveLength(0);
+  });
+});
+
 describe('DELETE /api/notifications/push', () => {
   it('removes only the caller’s subscription for that endpoint', async () => {
     const res = await push.DELETE(req('push', 'DELETE', { endpoint: SUB.endpoint }));
@@ -100,6 +118,29 @@ describe('DELETE /api/notifications/push', () => {
 
   it('rejects a missing endpoint', async () => {
     expect((await push.DELETE(req('push', 'DELETE', {}))).status).toBe(400);
+  });
+});
+
+describe('POST /api/notifications/test: one test a minute', () => {
+  it('claims the slot before sending, and answers 429 without sending when it is taken', async () => {
+    process.env.WEB_PUSH_PUBLIC_KEY = 'pub';
+    process.env.WEB_PUSH_PRIVATE_KEY = 'priv';
+    process.env.WEB_PUSH_SUBJECT = 'mailto:ops@example.test';
+    const ok = await test.POST(req('test', 'POST', { channel: 'browser' }));
+    expect(ok.status).toBe(200);
+    expect(queries.filter((x) => x.sql.includes('last_test_at'))).toHaveLength(1);
+
+    throttled = true;
+    sendTestPush.mockClear();
+    const slow = await test.POST(req('test', 'POST', { channel: 'browser' }));
+    expect(slow.status).toBe(429);
+    expect(sendTestPush).not.toHaveBeenCalled();
+  });
+
+  it('does not use up the slot for a channel that is not set up', async () => {
+    const res = await test.POST(req('test', 'POST', { channel: 'whatsapp' }));
+    expect(res.status).toBe(400);
+    expect(queries.filter((x) => x.sql.includes('last_test_at'))).toHaveLength(0);
   });
 });
 

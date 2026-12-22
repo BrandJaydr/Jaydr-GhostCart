@@ -88,7 +88,8 @@ export async function createNotice(input: NoticeInput, deps: CreateDeps = {}): P
             const title = cut(input.groupTitle ? input.groupTitle(total) : input.title, TITLE_MAX);
             await client.query(
               `UPDATE notifications
-                  SET group_count = $3, title = $4, updated_at = now(), dismissed_at = NULL
+                  SET group_count = $3, title = $4, updated_at = now(), dismissed_at = NULL,
+                      emailed_at = NULL, whatsapp_at = NULL
                 WHERE id = $1 AND user_id = $2`,
               [hit.id, user.id, total, title],
             );

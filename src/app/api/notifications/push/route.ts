@@ -4,9 +4,15 @@ import { apiError, apiSuccess } from '@/lib/api/response';
 import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 import { getAuthenticatedUserId } from '@/lib/auth/session-user';
 import { withTenant } from '@/lib/db/index';
+import { isPushEndpointAllowed } from '@/lib/notifications/channels/push';
 
 const Subscribe = z.object({
-  endpoint: z.string().url().startsWith('https://').max(2048),
+  endpoint: z
+    .string()
+    .url()
+    .startsWith('https://')
+    .max(2048)
+    .refine((e) => isPushEndpointAllowed(e), 'Not a browser push service'),
   keys: z.object({ p256dh: z.string().min(1).max(256), auth: z.string().min(1).max(256) }),
 });
 const Unsubscribe = z.object({ endpoint: z.string().min(1).max(2048) });

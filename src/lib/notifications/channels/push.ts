@@ -25,6 +25,30 @@ const SOURCE_BODY: Record<NoticeSource, string> = {
 
 const TITLE_MAX = 80;
 
+// The browser hands GhostCart the address to POST each alert to. A signed-in user could hand over
+// any https address and make the server call it, so only the real browser push services are accepted.
+const PUSH_HOSTS = new Set(['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com']);
+const PUSH_HOST_SUFFIXES = ['.push.services.mozilla.com', '.push.apple.com', '.notify.windows.com'];
+
+/** True when `endpoint` is an https address on a known push service (or a host the operator added). */
+export function isPushEndpointAllowed(endpoint: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return false;
+  const extra = (env.WEB_PUSH_EXTRA_HOSTS ?? '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+  if (extra.includes(url.host.toLowerCase())) return true;
+  if (url.port !== '' && url.port !== '443') return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_HOSTS.has(host) || PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
 /** Only same-site paths: a push must never be able to send someone to another site. */
 function safeUrl(link: string | null): string {
   return link && /^\/(?![/\\])/.test(link) ? link : '/notifications';
@@ -55,6 +79,11 @@ function vapid() {
 
 /** Send to one subscription and keep its bookkeeping honest. True when the push service accepted it. */
 async function pushOne(query: Query, sub: Sub, payload: string, now: Date): Promise<boolean> {
+  if (!isPushEndpointAllowed(sub.endpoint)) {
+    // Saved before this check existed, or not a push service at all: never call it.
+    await query('DELETE FROM push_subscriptions WHERE id = $1', [sub.id]);
+    return false;
+  }
   try {
     await sendNotification(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },

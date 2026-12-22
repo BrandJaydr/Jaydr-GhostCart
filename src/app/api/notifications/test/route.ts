@@ -6,6 +6,7 @@ import { getAuthenticatedUserId } from '@/lib/auth/session-user';
 import { emailConfigured, sendTestEmail } from '@/lib/notifications/channels/email';
 import { pushConfigured, sendTestPush } from '@/lib/notifications/channels/push';
 import { sendTestWhatsApp, whatsappConfigured } from '@/lib/notifications/channels/whatsapp';
+import { claimTestSlot } from '@/lib/notifications/prefs';
 
 const Body = z.object({ channel: z.enum(['browser', 'email', 'whatsapp']) });
 
@@ -39,6 +40,16 @@ export async function POST(req: NextRequest) {
 
   const tester = TESTERS[parsed.data.channel];
   if (!tester || !tester.configured()) return apiError('That channel isn’t set up on this server', null, 400);
+
+  // One test a minute per person: each one costs the operator an email or a WhatsApp message.
+  let claimed: boolean;
+  try {
+    claimed = await claimTestSlot(tenantId, userId);
+  } catch (err) {
+    console.error('[api/notifications/test] throttle error:', (err as Error).message);
+    return apiError('Couldn’t send the test', null, 500);
+  }
+  if (!claimed) return apiError('Please wait a minute before sending another test', null, 429);
 
   const sent = await tester.send(tenantId, userId);
   return apiSuccess({ sent });
