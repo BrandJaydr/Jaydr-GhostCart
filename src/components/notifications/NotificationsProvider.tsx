@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/layout/ToastProvider';
 import { arrivalToast, latestMark, newArrivals } from '@/lib/notifications/poll';
+import { browserSupportsPush, enableBrowserAlerts, pushPermission } from '@/lib/notifications/push-client';
 import { shouldShowPrompt, type Prefs } from '@/lib/notifications/prompt';
 import type { Notice } from '@/lib/notifications/types';
 
@@ -77,10 +78,24 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const maybePrompt = useCallback(() => {
     const info = prefsInfo.current;
     if (!info) return;
-    const available = { browser: false, email: info.available.email };
+    const available = {
+      browser: info.available.browser && browserSupportsPush() && pushPermission() !== 'denied',
+      email: info.available.email,
+    };
     if (!shouldShowPrompt(info.prefs, new Date(), promptShownThisSession(), available)) return;
     markPromptShown();
     const actions: { label: string; onClick: () => void }[] = [];
+    if (available.browser) {
+      actions.push({
+        label: 'Browser alerts',
+        // The permission question must be asked from this click.
+        onClick: () => {
+          void enableBrowserAlerts().then((result) =>
+            savePromptChoice({ promptAction: result === 'ok' ? 'accepted' : 'notnow' }),
+          );
+        },
+      });
+    }
     if (available.email) {
       actions.push({
         label: 'Email me when I’m away',

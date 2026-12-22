@@ -7,6 +7,7 @@
  */
 
 import { withTenant } from '@/lib/db/index';
+import { sendBrowserAlerts } from './channels/push';
 import { channelOn, type ChannelMatrix, type NoticeSeverity, type NoticeSource, type NoticeType } from './types';
 
 const TITLE_MAX = 160;
@@ -32,6 +33,7 @@ export interface NoticeInput {
 
 export interface CreatedNotice {
   id: string;
+  tenantId: string;
   userId: string;
   type: NoticeType;
   title: string;
@@ -92,6 +94,7 @@ export async function createNotice(input: NoticeInput, deps: CreateDeps = {}): P
             );
             rows.push({
               id: hit.id,
+              tenantId: input.tenantId,
               userId: user.id,
               type: input.type,
               title,
@@ -125,6 +128,7 @@ export async function createNotice(input: NoticeInput, deps: CreateDeps = {}): P
         );
         rows.push({
           id: inserted.rows[0].id,
+          tenantId: input.tenantId,
           userId: user.id,
           type: input.type,
           title,
@@ -141,9 +145,10 @@ export async function createNotice(input: NoticeInput, deps: CreateDeps = {}): P
     return [];
   }
 
-  if (created.length > 0 && deps.afterCreate) {
+  const afterCreate = deps.afterCreate ?? sendBrowserAlerts;
+  if (created.length > 0) {
     try {
-      await deps.afterCreate(created);
+      await afterCreate(created);
     } catch (err) {
       console.error('[notifications] afterCreate failed:', (err as Error).message);
     }

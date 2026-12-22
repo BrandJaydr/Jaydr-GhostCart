@@ -5,6 +5,12 @@ import { Bell } from 'lucide-react';
 import { Bone } from '@/components/ui/LoadingSkeleton';
 import { useToast } from '@/components/layout/ToastProvider';
 import { TYPE_LABEL } from '@/components/notifications/NoticeRow';
+import {
+  browserAlertsOn,
+  disableBrowserAlerts,
+  enableBrowserAlerts,
+  pushPermission,
+} from '@/lib/notifications/push-client';
 import type { Prefs } from '@/lib/notifications/prompt';
 import { NOTICE_TYPES, canDisableInApp, channelOn, type Channel, type NoticeType } from '@/lib/notifications/types';
 
@@ -28,6 +34,8 @@ export function NotificationSettings() {
   const [number, setNumber] = useState('');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [browserOn, setBrowserOn] = useState(false);
+  const [permission, setPermission] = useState<ReturnType<typeof pushPermission>>('default');
 
   const load = useCallback(async () => {
     const res = await fetch('/api/notifications/prefs', { cache: 'no-store' });
@@ -41,7 +49,50 @@ export function NotificationSettings() {
 
   useEffect(() => {
     void load();
+    setPermission(pushPermission());
+    void browserAlertsOn().then(setBrowserOn);
   }, [load]);
+
+  const toggleBrowser = async () => {
+    setBusy(true);
+    try {
+      if (browserOn) {
+        await disableBrowserAlerts();
+        setBrowserOn(false);
+        toast.success('Browser alerts turned off on this device');
+        return;
+      }
+      const result = await enableBrowserAlerts();
+      setPermission(pushPermission());
+      if (result === 'ok') {
+        setBrowserOn(true);
+        toast.success('Browser alerts turned on for this device');
+      } else if (result === 'failed') {
+        toast.error('Couldn’t turn on browser alerts', 'Try again in a moment.');
+      } else if (result === 'unconfigured') {
+        toast.error('Browser alerts aren’t set up on this server');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendTest = async (channel: 'browser') => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/notifications/test', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ channel }),
+      });
+      const body = (await res.json()) as { data?: { sent: boolean }; error?: string };
+      if (!res.ok) toast.error(body.error ?? 'Couldn’t send the test');
+      else if (body.data?.sent) toast.success('Test sent', 'It should reach this device in a few seconds.');
+      else toast.error('Nothing to send to', 'Turn on browser alerts on a device first.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const save = async (patch: Record<string, unknown>, okMessage?: string): Promise<boolean> => {
     setBusy(true);
@@ -109,6 +160,41 @@ export function NotificationSettings() {
         <p className="rounded-xl bg-island-muted px-4 py-3 text-sm text-muted-foreground">
           Email, browser and WhatsApp alerts aren’t set up on this server yet. Your inbox in GhostCart works as normal.
         </p>
+      )}
+
+      {available.browser && (
+        <div className="space-y-3 rounded-xl border border-[var(--island-border)] p-4">
+          <div>
+            <p className="text-sm font-medium">Browser alerts</p>
+            <p className="text-xs text-muted-foreground">
+              A pop-up on this device when something arrives while you’re away. Only the headline is sent.
+            </p>
+          </div>
+          {permission === 'unsupported' && (
+            <p className="rounded-lg bg-island-muted px-3 py-2 text-xs text-muted-foreground">
+              This browser can’t show alerts. On iPhone, add GhostCart to your Home Screen first, then open it from
+              there.
+            </p>
+          )}
+          {permission === 'denied' && (
+            <p className="rounded-lg bg-island-muted px-3 py-2 text-xs text-muted-foreground">
+              Alerts are blocked for GhostCart in this browser. Allow notifications for this site in your browser’s
+              settings, then come back.
+            </p>
+          )}
+          {permission !== 'unsupported' && permission !== 'denied' && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={browserOn ? 'btn-secondary' : 'btn-primary'} disabled={busy} onClick={() => void toggleBrowser()}>
+                {browserOn ? 'Turn off on this device' : 'Turn on for this device'}
+              </button>
+              {browserOn && (
+                <button type="button" className="btn-ghost" disabled={busy} onClick={() => void sendTest('browser')}>
+                  Send a test
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {available.email && (

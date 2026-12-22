@@ -15,6 +15,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:migrate": "tsx src/db/migrate.ts",
+    "gen:vapid": "node scripts/gen-vapid.mjs",
     "db:backup": "bash scripts/backup-db.sh",
     "db:restore": "bash scripts/restore-db.sh",
     "db:restore:test": "bash scripts/restore-test.sh",
@@ -37,6 +38,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "tailwind-merge": "^3.6.0",
+    "web-push": "^4.0.0",
     "zod": "3.23.8"
   },
   "devDependencies": {
@@ -47,6 +49,7 @@
     "@types/pg": "8.11.6",
     "@types/react": "18.3.3",
     "@types/react-dom": "18.3.0",
+    "@types/web-push": "^3.6.4",
     "@typescript-eslint/eslint-plugin": "7.16.0",
     "@typescript-eslint/parser": "7.16.0",
     "@vitejs/plugin-react": "^4.3.1",

@@ -5,7 +5,8 @@ import { getToken } from 'next-auth/jwt';
  * Authentication gate for every page and API route.
  *
  * - Public: sign-in/sign-up pages, NextAuth's own routes, account registration,
- *   the health check and the eBay webhook (which verifies its own signature).
+ *   the health check, the eBay webhook (which verifies its own signature) and
+ *   the browser-alerts service worker (a static script the browser fetches itself).
  * - Platform-wide controls (feature flags, beta users, global repricing pause)
  *   are limited to the emails in ADMIN_EMAILS.
  * - Everything else needs a session that carries a tenant. Unauthenticated
@@ -18,6 +19,7 @@ const PUBLIC_PATHS = [
   '/api/account/register',
   '/api/health',
   '/api/ebay/webhook',
+  '/sw.js',
 ];
 
 const ADMIN_PATHS = ['/api/admin', '/api/repricing/pause'];
