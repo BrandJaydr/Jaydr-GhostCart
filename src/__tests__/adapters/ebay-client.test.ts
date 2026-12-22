@@ -144,7 +144,7 @@ describe('refreshAccessToken', () => {
     const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ access_token: 'new', expires_in: 7200, token_type: 'User' })),
     );
-    const client = new EBayClient({ appId: 'a', certId: 'c', devId: 'd', ruName: 'r', environment: 'sandbox' });
+    const client = new eBayClient({ appId: 'a', certId: 'c', devId: 'd', ruName: 'r', environment: 'sandbox' });
     expect((await client.refreshAccessToken('old')).accessToken).toBe('new');
     expect(spy.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
     spy.mockRestore();

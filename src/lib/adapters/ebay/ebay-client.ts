@@ -8,6 +8,8 @@
  * @agent:oracle Add tests for OAuth flow and API calls
  */
 
+import { EBAY_TIMEOUT_MS } from './trading';
+
 export interface eBayConfig {
   appId: string;
   certId: string;
@@ -165,6 +167,7 @@ export class eBayClient {
         grant_type: 'refresh_token',
         refresh_token: refreshToken,
       }),
+      signal: AbortSignal.timeout(EBAY_TIMEOUT_MS),
     });
 
     if (!response.ok) {

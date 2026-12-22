@@ -11,9 +11,10 @@ GhostCart now keeps your eBay data fresh on its own. **Sync now** still works an
 - **Reconnect notices** now also come from the orders and messages reads, not just listings. A seller who needs to reconnect is left alone until they do.
 - **One address starts all scheduled work:** `POST /api/cron/tick`, with the `CRON_SECRET` token. It sends waiting notifications, then syncs whoever is due. Overlapping calls are safe. The worker now does the same every 5 minutes (it used to send notifications every minute).
 - **Ways to call it:** `scripts/cron-ping.sh` for a host's own cron, and an opt-in GitHub Actions workflow as a fallback. The README explains both, and why Neon's free plan needs 15 minutes between calls.
+- **eBay requests now give up after 20 seconds** instead of waiting for minutes, so one stuck connection can't hold up everyone else. Not reaching eBay at all now counts as an eBay problem.
 - New migration `0030_ebay_scheduled_sync.sql`. No new environment variables.
 
-Verified honestly: type check, lint (0 warnings), unit tests (740 passing) and a production build all pass. Against real Postgres and a local stand-in for eBay, through the real route, I checked: a first sync that stays quiet about history; a light run that skips listings and an hourly run that reads them; the 15, 30, 60 minute back-off with a single notice; recovery; one reconnect notice; both rules, including their edges; five racing claims with one winner; and the pinger script with a right, wrong and missing secret.
+Verified honestly: type check, lint (0 warnings), unit tests (744 passing) and a production build all pass. Against real Postgres and a local stand-in for eBay, through the real route, I checked: a first sync that stays quiet about history; a light run that skips listings and an hourly run that reads them; the 15, 30, 60 minute back-off with a single notice; recovery; one reconnect notice; both rules, including their edges; five racing claims with one winner; and the pinger script with a right, wrong and missing secret.
 
 **Not verified from here:** real eBay, a real host cron job, the GitHub Actions workflow, Neon itself, and the worker's timer, which needs Redis.
 
