@@ -7,9 +7,13 @@ const min = (m: number) => new Date(NOW.getTime() - m * 60_000);
 interface Row {
   id: string; user_id: string; type: string; title: string; link: string | null;
   updated_at: Date; read_at: Date | null; dismissed_at: Date | null; emailed_at: Date | null;
+  whatsapp_at?: Date | null;
   group_key?: string | null;
 }
-interface User { id: string; email: string; last_seen_at: Date | null; channels: unknown; email_enabled: boolean; last_digest_at: Date | null }
+interface User {
+  id: string; email: string; last_seen_at: Date | null; channels: unknown; email_enabled: boolean; last_digest_at: Date | null;
+  whatsapp_enabled?: boolean; whatsapp_number?: string | null; whatsapp_opted_in_at?: Date | null; last_whatsapp_at?: Date | null;
+}
 
 let users: User[] = [];
 let rows: Row[] = [];
@@ -19,8 +23,11 @@ let tenant = { createdAt: min(0), hasEbay: false, nudge: false };
 const createNotice = vi.fn();
 const poolQuery = vi.fn();
 
-const waiting = (r: Row, userId: string, types: string[]) =>
-  r.user_id === userId && !r.read_at && !r.dismissed_at && !r.emailed_at && types.includes(r.type);
+// Which channel a statement is about: the WhatsApp SQL names its own columns.
+const wa = (sql: string) => sql.includes('whatsapp');
+const sentOf = (r: Row, sql: string) => (wa(sql) ? r.whatsapp_at ?? null : r.emailed_at);
+const waiting = (r: Row, userId: string, types: string[], sql: string) =>
+  r.user_id === userId && !r.read_at && !r.dismissed_at && !sentOf(r, sql) && types.includes(r.type);
 
 /** Just enough SQL to honour the claim statements the way Postgres would. */
 vi.mock('@/lib/notifications/create', () => ({
@@ -38,31 +45,39 @@ vi.mock('@/lib/db/index', () => ({
       query: async (sql: string, params: unknown[] = []) => {
         queries.push(sql);
         if (sql.includes('JOIN notification_prefs')) {
-          const list = users.filter((u) => u.email_enabled).map((u) => ({ ...u }));
+          const list = wa(sql)
+            ? users
+                .filter((u) => u.whatsapp_enabled && u.whatsapp_opted_in_at && u.whatsapp_number)
+                .map((u) => ({ id: u.id, destination: u.whatsapp_number, last_seen_at: u.last_seen_at, channels: u.channels, last_sent_at: u.last_whatsapp_at ?? null }))
+            : users
+                .filter((u) => u.email_enabled)
+                .map((u) => ({ id: u.id, destination: u.email, last_seen_at: u.last_seen_at, channels: u.channels, last_sent_at: u.last_digest_at }));
           return { rows: list, rowCount: list.length };
         }
         if (sql.includes('min(updated_at)')) {
           const [userId, types] = params as [string, string[]];
-          const times = rows.filter((r) => waiting(r, userId, types)).map((r) => r.updated_at.getTime());
+          const times = rows.filter((r) => waiting(r, userId, types, sql)).map((r) => r.updated_at.getTime());
           return { rows: [{ oldest: times.length ? new Date(Math.min(...times)) : null }], rowCount: 1 };
         }
         if (sql.includes("interval '60 minutes'")) {
           const [userId, now] = params as [string, Date];
           const u = users.find((x) => x.id === userId)!;
-          if (u.last_digest_at && u.last_digest_at.getTime() >= now.getTime() - 3_600_000) return { rows: [], rowCount: 0 };
-          u.last_digest_at = now;
+          const last = wa(sql) ? u.last_whatsapp_at : u.last_digest_at;
+          if (last && last.getTime() >= now.getTime() - 3_600_000) return { rows: [], rowCount: 0 };
+          if (wa(sql)) u.last_whatsapp_at = now; else u.last_digest_at = now;
           return { rows: [{ '?column?': 1 }], rowCount: 1 };
         }
-        if (sql.includes('UPDATE notification_prefs SET last_digest_at')) {
+        if (sql.includes('UPDATE notification_prefs SET last_')) {
           const [userId, value] = params as [string, Date | null];
-          users.find((x) => x.id === userId)!.last_digest_at = value;
+          const u = users.find((x) => x.id === userId)!;
+          if (wa(sql)) u.last_whatsapp_at = value; else u.last_digest_at = value;
           return { rows: [], rowCount: 1 };
         }
-        if (sql.includes('UPDATE notifications SET emailed_at = $2')) {
+        if (sql.includes('UPDATE notifications SET emailed_at = $2') || sql.includes('UPDATE notifications SET whatsapp_at = $2')) {
           const [userId, now, types] = params as [string, Date, string[]];
-          const hit = rows.filter((r) => waiting(r, userId, types) && r.updated_at.getTime() < now.getTime() - 600_000).slice(0, 50);
-          for (const r of hit) r.emailed_at = now;
-          return { rows: hit.map((r) => ({ id: r.id, title: r.title, link: r.link })), rowCount: hit.length };
+          const hit = rows.filter((r) => waiting(r, userId, types, sql) && r.updated_at.getTime() < now.getTime() - 600_000).slice(0, 50);
+          for (const r of hit) { if (wa(sql)) r.whatsapp_at = now; else r.emailed_at = now; }
+          return { rows: hit.map((r) => ({ id: r.id, title: r.title, link: r.link, updated_at: r.updated_at })), rowCount: hit.length };
         }
         if (sql.includes('pg_advisory_xact_lock')) return { rows: [], rowCount: 1 };
         if (sql.includes('DELETE FROM notifications')) {
@@ -79,9 +94,9 @@ vi.mock('@/lib/db/index', () => ({
           const due = tenant.createdAt.getTime() < now.getTime() - 86_400_000 && !tenant.hasEbay && !tenant.nudge;
           return { rows: due ? [{ '?column?': 1 }] : [], rowCount: due ? 1 : 0 };
         }
-        if (sql.includes('emailed_at = NULL')) {
+        if (sql.includes('emailed_at = NULL') || sql.includes('whatsapp_at = NULL')) {
           const [ids] = params as [string[]];
-          for (const r of rows) if (ids.includes(r.id)) r.emailed_at = null;
+          for (const r of rows) if (ids.includes(r.id)) { if (wa(sql)) r.whatsapp_at = null; else r.emailed_at = null; }
           return { rows: [], rowCount: ids.length };
         }
         return { rows: [], rowCount: 0 };
@@ -96,11 +111,15 @@ const user = (over: Partial<User> = {}): User => ({
 });
 const row = (id: string, ageMin: number, over: Partial<Row> = {}): Row => ({
   id, user_id: 'u1', type: 'order', title: `Title ${id}`, link: '/selling', updated_at: min(ageMin),
-  read_at: null, dismissed_at: null, emailed_at: null, ...over,
+  read_at: null, dismissed_at: null, emailed_at: null, whatsapp_at: null, ...over,
 });
 
 const sendEmail = vi.fn();
-const deps = () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) as Promise<boolean> });
+const sendWhatsApp = vi.fn();
+const deps = () => ({
+  sendEmail: (...a: unknown[]) => sendEmail(...a) as Promise<boolean>,
+  sendWhatsApp: (...a: unknown[]) => sendWhatsApp(...a) as Promise<boolean>,
+});
 
 beforeEach(() => {
   users = [user()];
@@ -110,6 +129,7 @@ beforeEach(() => {
   createNotice.mockClear();
   poolQuery.mockReset();
   sendEmail.mockReset().mockResolvedValue(true);
+  sendWhatsApp.mockReset().mockResolvedValue(true);
   process.env.SMTP_HOST = 'smtp.example.test';
   process.env.EMAIL_FROM = 'x@example.test';
   process.env.NEXTAUTH_URL = 'https://app.ghostcart.example';
@@ -220,6 +240,101 @@ describe('runDelivery: email digest', () => {
     await expect(runDelivery(TENANT, NOW)).resolves.toEqual({ emails: 0, whatsapp: 0, nudges: 0, purged: 0 });
     expect(queries.filter((q) => q.includes('JOIN notification_prefs'))).toHaveLength(0);
     expect(rows[0].emailed_at).toBeNull();
+  });
+});
+
+describe('runDelivery: WhatsApp', () => {
+  const optedIn = (over: Partial<User> = {}) =>
+    user({ email_enabled: false, whatsapp_enabled: true, whatsapp_number: '+14155550123', whatsapp_opted_in_at: min(2000), ...over });
+
+  it('sends one message to an idle, opted-in user, naming the newest title', async () => {
+    users = [optedIn()];
+    rows = [row('a', 40, { type: 'message', title: 'Older message' }), row('b', 20, { type: 'sync', title: 'Reconnect eBay' })];
+    const r = await runDelivery(TENANT, NOW, deps());
+    expect(r.whatsapp).toBe(1);
+    expect(sendWhatsApp).toHaveBeenCalledTimes(1);
+    expect(sendWhatsApp).toHaveBeenCalledWith('+14155550123', 2, 'Reconnect eBay', 'https://app.ghostcart.example/notifications');
+    expect(rows.every((x) => x.whatsapp_at)).toBe(true);
+    expect(users[0].last_whatsapp_at).toEqual(NOW);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('only counts types the user wants on WhatsApp (orders are not one by default)', async () => {
+    users = [optedIn()];
+    rows = [row('o', 30, { type: 'order', title: 'New eBay order' })];
+    expect((await runDelivery(TENANT, NOW, deps())).whatsapp).toBe(0);
+    rows = [row('o', 30, { type: 'order', title: 'New eBay order' }), row('m', 30, { type: 'message', title: 'A buyer wrote' })];
+    await runDelivery(TENANT, NOW, deps());
+    expect(sendWhatsApp.mock.calls[0].slice(1, 3)).toEqual([1, 'A buyer wrote']);
+  });
+
+  it('sends nothing unless WhatsApp is on, a number is saved and consent was recorded', async () => {
+    rows = [row('m', 30, { type: 'message' })];
+    for (const over of [{ whatsapp_enabled: false }, { whatsapp_number: null }, { whatsapp_opted_in_at: null }]) {
+      users = [optedIn(over)];
+      expect((await runDelivery(TENANT, NOW, deps())).whatsapp).toBe(0);
+    }
+    expect(sendWhatsApp).not.toHaveBeenCalled();
+  });
+
+  it('waits for the user to be idle', async () => {
+    rows = [row('m', 30, { type: 'message' })];
+    users = [optedIn({ last_seen_at: min(1) })];
+    expect((await runDelivery(TENANT, NOW, deps())).whatsapp).toBe(0);
+    users = [optedIn({ last_seen_at: min(11) })];
+    expect((await runDelivery(TENANT, NOW, deps())).whatsapp).toBe(1);
+  });
+
+  it('sends at most one message an hour', async () => {
+    users = [optedIn()];
+    rows = [row('m1', 30, { type: 'message' })];
+    expect((await runDelivery(TENANT, NOW, deps())).whatsapp).toBe(1);
+    rows.push(row('m2', 30, { type: 'message' }));
+    const later = new Date(NOW.getTime() + 30 * 60_000);
+    expect((await runDelivery(TENANT, later, deps())).whatsapp).toBe(0);
+    const muchLater = new Date(NOW.getTime() + 61 * 60_000);
+    expect((await runDelivery(TENANT, muchLater, deps())).whatsapp).toBe(1);
+  });
+
+  it('puts everything back when WhatsApp refuses, so the next run retries', async () => {
+    users = [optedIn()];
+    rows = [row('m', 30, { type: 'message' })];
+    sendWhatsApp.mockResolvedValueOnce(false);
+    expect((await runDelivery(TENANT, NOW, deps())).whatsapp).toBe(0);
+    expect(rows[0].whatsapp_at).toBeNull();
+    expect(users[0].last_whatsapp_at ?? null).toBeNull();
+    expect((await runDelivery(TENANT, NOW, deps())).whatsapp).toBe(1);
+  });
+
+  it('keeps email and WhatsApp independent: each has its own claim and its own hour', async () => {
+    users = [optedIn({ email_enabled: true })];
+    rows = [row('m', 30, { type: 'message', title: 'A buyer wrote' })];
+    const r = await runDelivery(TENANT, NOW, deps());
+    expect(r).toMatchObject({ emails: 1, whatsapp: 1 });
+    expect(rows[0].emailed_at).toEqual(NOW);
+    expect(rows[0].whatsapp_at).toEqual(NOW);
+  });
+
+  it('sends one message in total when two runs overlap', async () => {
+    users = [optedIn()];
+    rows = [row('m', 30, { type: 'message' })];
+    const both = await Promise.all([runDelivery(TENANT, NOW, deps()), runDelivery(TENANT, NOW, deps())]);
+    expect(both[0].whatsapp + both[1].whatsapp).toBe(1);
+  });
+
+  it('never hands message text to WhatsApp, and does nothing when it is not set up', async () => {
+    users = [optedIn()];
+    rows = [row('m', 30, { type: 'message', title: 'A buyer wrote' })];
+    (rows[0] as Row & { body?: string }).body = 'SECRET BUYER TEXT';
+    await runDelivery(TENANT, NOW, deps());
+    expect(JSON.stringify(sendWhatsApp.mock.calls)).not.toContain('SECRET');
+
+    rows = [row('m2', 30, { type: 'message' })];
+    users = [optedIn()];
+    for (const k of ['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_TEMPLATE']) delete process.env[k];
+    queries = [];
+    await expect(runDelivery(TENANT, NOW, { sendEmail: deps().sendEmail })).resolves.toMatchObject({ whatsapp: 0 });
+    expect(queries.filter((q) => q.includes('whatsapp_enabled'))).toHaveLength(0);
   });
 });
 

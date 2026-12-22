@@ -32,6 +32,12 @@ vi.mock('@/lib/notifications/channels/email', async () => ({
   sendTestEmail: (...a: unknown[]) => sendTestEmail(...a),
 }));
 
+const sendTestWhatsApp = vi.fn();
+vi.mock('@/lib/notifications/channels/whatsapp', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('@/lib/notifications/channels/whatsapp')),
+  sendTestWhatsApp: (...a: unknown[]) => sendTestWhatsApp(...a),
+}));
+
 const push = await import('@/app/api/notifications/push/route');
 const test = await import('@/app/api/notifications/test/route');
 const tenantAuth = await import('@/lib/auth/tenant');
@@ -47,6 +53,8 @@ beforeEach(() => {
   deleted = 1;
   sendTestPush.mockReset().mockResolvedValue(true);
   sendTestEmail.mockReset().mockResolvedValue(true);
+  sendTestWhatsApp.mockReset().mockResolvedValue(true);
+  for (const k of ['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_TEMPLATE']) delete process.env[k];
   delete process.env.SMTP_HOST;
   delete process.env.EMAIL_FROM;
   vi.mocked(tenantAuth.getAuthenticatedTenantId).mockResolvedValue(TENANT);
@@ -139,6 +147,19 @@ describe('POST /api/notifications/test', () => {
   it('refuses an email test when SMTP is not set up', async () => {
     expect((await test.POST(req('test', 'POST', { channel: 'email' }))).status).toBe(400);
     expect(sendTestEmail).not.toHaveBeenCalled();
+  });
+
+  it('sends a WhatsApp test only when WhatsApp is set up', async () => {
+    expect((await test.POST(req('test', 'POST', { channel: 'whatsapp' }))).status).toBe(400);
+    expect(sendTestWhatsApp).not.toHaveBeenCalled();
+
+    process.env.WHATSAPP_TOKEN = 't';
+    process.env.WHATSAPP_PHONE_NUMBER_ID = '1';
+    process.env.WHATSAPP_TEMPLATE = 'x';
+    const res = await test.POST(req('test', 'POST', { channel: 'whatsapp' }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toEqual({ sent: true });
+    expect(sendTestWhatsApp).toHaveBeenCalledWith(TENANT, USER);
   });
 
   it('refuses an unknown channel', async () => {

@@ -83,7 +83,7 @@ export function NotificationSettings() {
     }
   };
 
-  const sendTest = async (channel: 'browser' | 'email') => {
+  const sendTest = async (channel: 'browser' | 'email' | 'whatsapp') => {
     setBusy(true);
     try {
       const res = await fetch('/api/notifications/test', {
@@ -98,10 +98,14 @@ export function NotificationSettings() {
           'Test sent',
           channel === 'email'
             ? 'Check your inbox in a minute.'
-            : 'It should reach this device in a few seconds.',
+            : channel === 'whatsapp'
+              ? 'It should arrive on WhatsApp in a moment.'
+              : 'It should reach this device in a few seconds.',
         );
       } else if (channel === 'email') {
         toast.error('The test email didn’t go out', 'Check the mail server settings.');
+      } else if (channel === 'whatsapp') {
+        toast.error('The test message didn’t go out', 'Check the WhatsApp settings on the server.');
       } else {
         toast.error('Nothing to send to', 'Turn on browser alerts on a device first.');
       }
@@ -166,7 +170,7 @@ export function NotificationSettings() {
     );
 
   return (
-    <section className="island space-y-5 p-5" aria-label="Notifications">
+    <section className="island space-y-5 p-4 sm:p-5" aria-label="Notifications">
       <header className="flex items-start gap-3">
         <span className="icon-chip" aria-hidden="true">
           <Bell className="h-4 w-4" />
@@ -303,14 +307,24 @@ export function NotificationSettings() {
             </label>
           )}
           {prefs.whatsappEnabled ? (
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={busy}
-              onClick={() => void save({ whatsappEnabled: false }, 'WhatsApp alerts turned off')}
-            >
-              Turn off WhatsApp alerts
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={busy}
+                onClick={() => void save({ whatsappEnabled: false }, 'WhatsApp alerts turned off')}
+              >
+                Turn off WhatsApp alerts
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={busy}
+                onClick={() => void sendTest('whatsapp')}
+              >
+                Send a test
+              </button>
+            </div>
           ) : (
             <button
               type="button"
@@ -330,15 +344,15 @@ export function NotificationSettings() {
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[420px] text-sm">
+        <table className="w-full text-sm">
           <caption className="sr-only">Where each kind of notification is sent</caption>
           <thead>
-            <tr className="text-left text-xs text-muted-foreground">
-              <th scope="col" className="py-2 pr-3 font-medium">
+            <tr className="text-left text-[11px] text-muted-foreground sm:text-xs">
+              <th scope="col" className="py-2 pr-2 font-medium sm:pr-3">
                 What
               </th>
               {columns.map((c) => (
-                <th key={c} scope="col" className="px-3 py-2 text-center font-medium">
+                <th key={c} scope="col" className="px-1 py-2 text-center font-medium sm:px-3">
                   {COLUMN_LABEL[c]}
                 </th>
               ))}
@@ -347,21 +361,26 @@ export function NotificationSettings() {
           <tbody className="divide-y divide-border">
             {NOTICE_TYPES.map((type) => (
               <tr key={type}>
-                <th scope="row" className="py-2 pr-3 text-left font-medium">
+                <th scope="row" className="py-1 pr-2 text-left font-medium sm:pr-3">
                   {TYPE_LABEL[type]}
                 </th>
                 {columns.map((c) => {
                   const locked = c === 'inapp' && !canDisableInApp(type);
                   return (
-                    <td key={c} className="px-3 py-1 text-center">
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5"
-                        aria-label={`${TYPE_LABEL[type]} ${COLUMN_LABEL[c]}`}
-                        checked={channelOn(prefs.channels, type, c)}
-                        disabled={busy || locked}
-                        onChange={(e) => void toggle(type, c, e.target.checked)}
-                      />
+                    <td key={c} className="p-0 text-center">
+                      {/* The whole cell is the tap target, not just the 20px box. */}
+                      <label
+                        className={`flex h-11 w-full items-center justify-center ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="h-5 w-5"
+                          aria-label={`${TYPE_LABEL[type]} ${COLUMN_LABEL[c]}`}
+                          checked={channelOn(prefs.channels, type, c)}
+                          disabled={busy || locked}
+                          onChange={(e) => void toggle(type, c, e.target.checked)}
+                        />
+                      </label>
                     </td>
                   );
                 })}
