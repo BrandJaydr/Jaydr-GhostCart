@@ -150,6 +150,22 @@ set the variables in `.env.example` under **Notifications**: `WEB_PUSH_*` (brows
 prints a key pair), `SMTP_*` + `EMAIL_FROM` (email digest) and `WHATSAPP_*` (WhatsApp alerts). A channel whose
 variables are unset is hidden in Settings and skipped by the job, never an error.
 
+What arrives in the inbox: a welcome message; new eBay orders and buyer messages (counts only, never names or message
+text); eBay sync problems such as "Reconnect eBay"; a supplier price move of 5% or more, or a sell-out, for products
+that have an eBay draft; system alerts; and, a day after sign-up, a one-time "Connect your eBay account" nudge. The
+first eBay sync reads history and posts nothing, so a new connection never floods the inbox.
+
+Things to know when setting up each outside channel:
+
+- **Browser alerts** need HTTPS (or `localhost`) and a permission the person grants in their browser. On iPhone they
+  only work once GhostCart is added to the Home Screen.
+- **Email** needs an SMTP provider. Links in emails use `NEXTAUTH_URL`.
+- **WhatsApp** needs a Meta WhatsApp Business number and an approved message template (category *Utility*) with
+  exactly three body variables, named in `WHATSAPP_TEMPLATE`:
+  `{{1}} new in GhostCart: {{2}}. Open: {{3}}`. People are only messaged after they turn it on in Settings and tick
+  the consent box. Messages may be charged to your Meta account.
+- Each person is told at most once an hour, only after 10 minutes away, and only with a headline and a link.
+
 Away-delivery (email, WhatsApp), 90-day cleanup and the one-time "Connect your eBay account" nudge run in one job:
 
 - **With the worker** (`npm run worker`): it runs automatically every minute.

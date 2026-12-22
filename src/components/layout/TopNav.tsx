@@ -16,11 +16,12 @@ export function TopNav({ user }: { user: ShellUser }) {
   const title = routeTitle(pathname);
 
   return (
-    <header className="island-bar sticky top-3 z-30 flex h-16 items-center gap-3 rounded-[1.25rem] px-3 sm:px-4">
-      <Link href="/dashboard" className="lg:hidden" aria-label="GhostCart dashboard">
+    <header className="island-bar sticky top-3 z-30 flex h-16 items-center gap-1.5 rounded-[1.25rem] px-3 sm:gap-3 sm:px-4">
+      {/* On the narrowest phones the title needs the room, and the dock already links to the dashboard. */}
+      <Link href="/dashboard" className="max-[379px]:hidden lg:hidden" aria-label="GhostCart dashboard">
         <BrandMark size={32} />
       </Link>
-      <p className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight md:flex-none md:max-w-[12rem] xl:max-w-xs">{title}</p>
+      <p className="min-w-0 flex-1 truncate pl-1.5 text-base font-semibold tracking-tight max-[379px]:pl-0 sm:pl-0 md:flex-none md:max-w-[12rem] xl:max-w-xs">{title}</p>
       <div className="flex justify-end md:flex-1 md:justify-center">
         <SearchTrigger />
       </div>

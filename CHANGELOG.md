@@ -2,6 +2,23 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-22 — Notification center (branch `claude/island-ui-pages`, not yet merged)
+
+Important things now reach you, in GhostCart and outside it.
+
+- **A bell in the top bar** with an unread badge (1 to 9, then 9+), a panel with your 8 newest, and a **Notifications** page with the full list (filter, mark read, dismiss). New notices pop up as a toast while you work; checking happens every 30 seconds, and only while the tab is visible.
+- **What lands there:** a welcome message; new eBay orders ("3 new eBay orders", grouped, not one per order); new eBay buyer messages (a count and a link to your eBay inbox, never who wrote or what they said); eBay sync problems ("Reconnect eBay", "eBay sync failed"); a supplier price move of 5% or more, or a sell-out, for any product you have an eBay draft of; GhostCart's own alerts; and a one-time "Connect your eBay account" nudge a day after sign-up. The first eBay sync reads history and says nothing, so connecting never floods your inbox.
+- **Reaching you outside GhostCart,** only when you have been away for 10 minutes and a notice is at least 10 minutes old, at most once an hour: **browser alerts** (a pop-up from your browser), an **email** with a short list, and **WhatsApp** (one short template message). Only headlines and a link are ever sent.
+- **You choose.** After your first notice arrives, a prompt asks whether to get these outside GhostCart ("Not now" snoozes it for 7 days; a second "Not now" stops it). **Settings → Notifications** has a switch and a "Send a test" button for each channel, plus a table for which kinds of notice go to which channel. Account problems and GhostCart's own messages can't be hidden from the inbox. A channel that isn't set up on the server doesn't appear at all. WhatsApp needs your number and a consent tick, and is off until you turn it on.
+- **Private by design:** buyer names, addresses and message text never appear in a notice, email, browser alert or WhatsApp message. The eBay message check reads only a message id, the item and the read flag.
+- **Free-hosting friendly:** the away-delivery job runs inside the worker every minute, or from any free cron service calling `POST /api/notifications/deliver` with a `CRON_SECRET` token. Both together are safe; each email is claimed first and sent once. Read notices are deleted after 90 days.
+- Also fixed: on a phone the Settings table of channels no longer hides its last column behind a sideways scroll, and page titles in the top bar are no longer cut off at 360 to 412 px wide.
+- New migrations `0027_notifications.sql` and `0028_notification_due_tightened.sql`; new variables in `.env.example` (all optional) and a setup note in the README. 240 new unit tests (685 passing).
+
+Verified honestly: type check, lint (0 warnings), the full unit suite and a production build with no outside channel configured all pass. Against real Postgres, in a real browser, I checked: sign-up posts the welcome notice; the toast and prompt appear; choosing email in the prompt turns it on; a user who has been away 11 minutes gets exactly one email in a local mail sink and a second delivery call sends none, even with two processes racing; browser alerts are encrypted and signed correctly and a dead subscription is removed (against a local stand-in for a push service); WhatsApp posts the right template message, retries a 5xx once and a 4xx never (against a local stand-in for Meta); eBay orders and messages post once, history is silent, and a failing eBay read leaves the rest of the sync intact (against a local stand-in for eBay); light and dark themes are legible and nothing scrolls sideways at 360 to 412 px.
+
+**Not verified from here:** a real browser push subscription and delivery through Google, Mozilla or Apple (headless Chrome refuses to subscribe); a real SMTP provider; real WhatsApp delivery through Meta (the message template must also be approved in Meta Business Manager first); eBay's `GetMyMessages` against real eBay, because no fresh sandbox token was available (the response shape and the inbox link come from documentation; see `Docs/EBAY_ACCOUNT_SYNC_PLAN.md`); and the worker's one-minute tick and the supplier refresh job, which need Redis.
+
 ## 2026-12-20 — eBay orders and real profit (eBay account sync step 3, branch `claude/island-ui-pages`, not yet merged)
 
 - **Sync now** now also reads your eBay orders. No reconnect needed: GhostCart already asked for the order permission.
