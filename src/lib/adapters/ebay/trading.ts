@@ -239,6 +239,20 @@ export interface FetchSellingOptions extends TradingCallOptions {
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/** A stuck connection must not hold up the scheduled run, which works through sellers in turn. */
+export const EBAY_TIMEOUT_MS = 20_000;
+
+const unreachable = () => new EbayTradingError("Couldn't reach eBay", null, false, true);
+
+/** fetch with a time limit; no answer at all becomes a retryable eBay error. */
+export async function ebayFetch(fetchImpl: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetchImpl(url, { ...init, signal: AbortSignal.timeout(EBAY_TIMEOUT_MS) });
+  } catch {
+    throw unreachable();
+  }
+}
+
 /**
  * POST one Trading API call and return the response text. Retries once on a 429 or 5xx.
  * A 401/403 means the token is no longer accepted. A failure Ack still arrives as HTTP 200
@@ -248,7 +262,7 @@ export async function postTradingCall(callName: string, body: string, opts: Trad
   const { accessToken, environment, fetchImpl = fetch, sleep = defaultSleep } = opts;
 
   for (let attempt = 1; ; attempt++) {
-    const res = await fetchImpl(tradingUrl(environment), {
+    const res = await ebayFetch(fetchImpl, tradingUrl(environment), {
       method: 'POST',
       headers: {
         'Content-Type': 'text/xml',
@@ -270,7 +284,11 @@ export async function postTradingCall(callName: string, body: string, opts: Trad
       }
       throw new EbayTradingError(`eBay is unavailable right now (HTTP ${res.status})`, String(res.status), false, true);
     }
-    return res.text();
+    try {
+      return await res.text();
+    } catch {
+      throw unreachable();
+    }
   }
 }
 

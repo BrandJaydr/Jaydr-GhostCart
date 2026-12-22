@@ -167,6 +167,21 @@ describe('fetchSellingPage', () => {
     expect(sleep).toHaveBeenCalledWith(500);
   });
 
+  it('puts a time limit on the request and reports a network failure as an eBay problem', async () => {
+    const fetchImpl = vi.fn(async () => { throw new TypeError('fetch failed'); });
+    await expect(
+      fetchSellingPage({ accessToken: 't', environment: 'sandbox', list: 'active', page: 1, fetchImpl }),
+    ).rejects.toMatchObject({ name: 'EbayTradingError', message: "Couldn't reach eBay", retryable: true, needsReconnect: false });
+    expect((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('reports an answer that stops halfway as an eBay problem', async () => {
+    const cut = { status: 200, text: async () => { throw new DOMException('timed out', 'TimeoutError'); } };
+    await expect(
+      fetchSellingPage({ accessToken: 't', environment: 'sandbox', list: 'active', page: 1, fetchImpl: (async () => cut) as never }),
+    ).rejects.toMatchObject({ name: 'EbayTradingError', retryable: true });
+  });
+
   it('gives up after a second 503 with a retryable error', async () => {
     const fetchImpl = vi.fn(async () => ok('', 503));
     await expect(

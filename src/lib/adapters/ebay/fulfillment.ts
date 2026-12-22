@@ -6,7 +6,7 @@
  * deliberately dropped here, before anything reaches the database.
  */
 
-import { EbayTradingError } from './trading';
+import { ebayFetch, EbayTradingError } from './trading';
 
 export const ORDERS_PER_PAGE = 200;
 
@@ -131,7 +131,7 @@ export async function fetchOrdersPage(opts: FetchOrdersOptions): Promise<OrdersP
   const limit = opts.limit ?? ORDERS_PER_PAGE;
 
   for (let attempt = 1; ; attempt++) {
-    const res = await fetchImpl(ordersUrl({ ...opts, offset, limit }), {
+    const res = await ebayFetch(fetchImpl, ordersUrl({ ...opts, offset, limit }), {
       headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
     });
 

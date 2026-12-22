@@ -138,3 +138,15 @@ describe('eBayClient.addListing (GC-121-B2)', () => {
     expect(offerBody.listingPolicies.fulfillmentPolicyId).toBe('default');
   });
 });
+
+describe('refreshAccessToken', () => {
+  it('puts a time limit on the request', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ access_token: 'new', expires_in: 7200, token_type: 'User' })),
+    );
+    const client = new EBayClient({ appId: 'a', certId: 'c', devId: 'd', ruName: 'r', environment: 'sandbox' });
+    expect((await client.refreshAccessToken('old')).accessToken).toBe('new');
+    expect(spy.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+    spy.mockRestore();
+  });
+});
