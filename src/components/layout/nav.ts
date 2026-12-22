@@ -1,4 +1,5 @@
 import {
+  Bell,
   Clock,
   DollarSign,
   FileText,
@@ -33,6 +34,7 @@ export const LATER_NAV: NavItem[] = [
 
 /** Workspace setup. Settings holds the listing defaults (eBay fields plan, Phase 1). */
 export const WORKSPACE_NAV: NavItem[] = [
+  { label: 'Notifications', href: '/notifications', icon: Bell },
   { label: 'Settings', href: '/settings', icon: Settings },
 ];
 
