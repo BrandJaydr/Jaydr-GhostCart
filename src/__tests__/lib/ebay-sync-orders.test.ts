@@ -9,6 +9,8 @@ const queries: Q[] = [];
 let connection: Record<string, unknown> | undefined;
 let pollingRow: Record<string, unknown> | undefined;
 let missing = 0;
+/** How many of the order rows in the next upsert already exist (updated, not inserted). */
+let alreadyThere = 0;
 
 vi.mock('@/lib/db/index', () => ({
   withTenant: vi.fn(async (_t: string, work: (c: unknown) => Promise<unknown>) =>
@@ -18,6 +20,10 @@ vi.mock('@/lib/db/index', () => ({
         if (sql.includes('FROM marketplace_connections')) return { rowCount: connection ? 1 : 0, rows: connection ? [connection] : [] };
         if (sql.includes('FROM polling_state')) return { rowCount: pollingRow ? 1 : 0, rows: pollingRow ? [pollingRow] : [] };
         if (sql.includes('count(*)')) return { rowCount: 1, rows: [{ n: missing }] };
+        if (sql.includes('INSERT INTO ebay_orders')) {
+          const n = (params.length - 2) / 14;
+          return { rowCount: n, rows: Array.from({ length: n }, (_, i) => ({ inserted: i >= alreadyThere })) };
+        }
         return { rowCount: 1, rows: [] };
       },
     })),
@@ -43,6 +49,7 @@ beforeEach(() => {
   queries.length = 0;
   pollingRow = undefined;
   missing = 0;
+  alreadyThere = 0;
   connection = {
     app_id: 'a', cert_id: 'c', dev_id: 'd', ru_name: 'r',
     access_token: encrypt('ACCESS'), refresh_token: encrypt('REFRESH'),
@@ -52,6 +59,23 @@ beforeEach(() => {
 
 const run = (fetchImpl: unknown) => syncEbayOrders(TENANT, { fetchImpl: fetchImpl as never, now: () => NOW, sleep: async () => {} });
 const sqls = (needle: string) => queries.filter((q) => q.sql.includes(needle));
+
+describe('syncEbayOrders: what is new', () => {
+  it('counts only orders that were not stored before', async () => {
+    pollingRow = { last_polled_at: '2026-12-20T10:00:00.000Z' };
+    alreadyThere = 1;
+    const s = await run(async () => json(page));
+    expect(s.orders).toBe(3);
+    expect(s.newOrders).toBe(2);
+    expect(s.firstRun).toBe(false);
+  });
+
+  it('marks the first run, whose orders are history rather than news', async () => {
+    const s = await run(async () => json(page));
+    expect(s.firstRun).toBe(true);
+    expect(s.newOrders).toBe(3);
+  });
+});
 
 describe('syncEbayOrders', () => {
   it('saves orders and their lines, and reports how many lines still have no cost', async () => {

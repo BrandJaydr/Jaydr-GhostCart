@@ -5,6 +5,15 @@ const orders = vi.fn();
 vi.mock('@/lib/ebay/sync-listings', () => ({ syncEbayListings: (...a: unknown[]) => listings(...a) }));
 vi.mock('@/lib/ebay/sync-orders', () => ({ syncEbayOrders: (...a: unknown[]) => orders(...a) }));
 
+const postOrders = vi.fn();
+const postReconnect = vi.fn();
+const postFailure = vi.fn();
+vi.mock('@/lib/notifications/sources/ebay', () => ({
+  postOrderNotices: (...a: unknown[]) => postOrders(...a),
+  postReconnectNotice: (...a: unknown[]) => postReconnect(...a),
+  postSyncFailureNotice: (...a: unknown[]) => postFailure(...a),
+}));
+
 const { syncEbayAccount } = await import('@/lib/ebay/sync-account');
 const { EbaySyncError } = await import('@/lib/ebay/connection');
 
@@ -13,6 +22,9 @@ const L = { active: 3, sold: 1, unsold: 0, ended: 0, linked: 1, partial: false, 
 beforeEach(() => {
   listings.mockReset();
   orders.mockReset();
+  postOrders.mockReset().mockResolvedValue(undefined);
+  postReconnect.mockReset().mockResolvedValue(undefined);
+  postFailure.mockReset().mockResolvedValue(undefined);
 });
 
 describe('syncEbayAccount', () => {
@@ -51,5 +63,41 @@ describe('syncEbayAccount', () => {
     orders.mockResolvedValue({ orders: 1, linesWithoutCost: 0, warnings: ['1 order had item prices that did not add up'] });
     const s = await syncEbayAccount('t');
     expect(s.warnings).toHaveLength(2);
+  });
+
+  it('posts order notices after a good orders read', async () => {
+    listings.mockResolvedValue(L);
+    orders.mockResolvedValue({ orders: 4, newOrders: 2, firstRun: false, linesWithoutCost: 0, warnings: [] });
+    await syncEbayAccount('t');
+    expect(postOrders).toHaveBeenCalledWith('t', { newOrders: 2, firstRun: false });
+  });
+
+  it('posts no order notice when orders could not be read', async () => {
+    listings.mockResolvedValue(L);
+    orders.mockRejectedValue(new EbaySyncError('down', 'ebay_error'));
+    await syncEbayAccount('t');
+    expect(postOrders).not.toHaveBeenCalled();
+  });
+
+  it('posts a reconnect notice, then rethrows the same error', async () => {
+    const err = new EbaySyncError('Reconnect eBay to continue.', 'needs_reconnect');
+    listings.mockRejectedValue(err);
+    await expect(syncEbayAccount('t')).rejects.toBe(err);
+    expect(postReconnect).toHaveBeenCalledWith('t', 'Reconnect eBay to continue.');
+    expect(postFailure).not.toHaveBeenCalled();
+  });
+
+  it('posts a failure notice for an eBay error, then rethrows', async () => {
+    const err = new EbaySyncError('eBay is unavailable right now (HTTP 503)', 'ebay_error');
+    listings.mockRejectedValue(err);
+    await expect(syncEbayAccount('t')).rejects.toBe(err);
+    expect(postFailure).toHaveBeenCalledWith('t', 'eBay is unavailable right now (HTTP 503)');
+  });
+
+  it('posts nothing when eBay is simply not connected', async () => {
+    listings.mockRejectedValue(new EbaySyncError('Connect eBay first.', 'not_connected'));
+    await expect(syncEbayAccount('t')).rejects.toMatchObject({ kind: 'not_connected' });
+    expect(postReconnect).not.toHaveBeenCalled();
+    expect(postFailure).not.toHaveBeenCalled();
   });
 });

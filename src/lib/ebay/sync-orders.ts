@@ -24,6 +24,10 @@ export interface OrderSyncDeps extends ConnectionDeps {
 
 export interface OrderSyncSummary {
   orders: number;
+  /** Orders stored for the first time in this run (the rest were updates). */
+  newOrders: number;
+  /** True when no earlier orders sync had completed: this run read history, not news. */
+  firstRun: boolean;
   /** Lines in this run still without a supplier cost (so profit shows "cost unknown"). */
   linesWithoutCost: number;
   warnings: string[];
@@ -108,6 +112,7 @@ export async function syncEbayOrders(tenantId: string, deps: OrderSyncDeps = {})
       warnings.push(`${inconsistent} order${inconsistent === 1 ? '' : 's'} had item prices that didn't add up, so their profit may be off.`);
     }
 
+    let newOrders = 0;
     const linesWithoutCost = await withTenant(tenantId, async (client) => {
       for (let start = 0; start < orders.length; start += CHUNK) {
         const chunk = orders.slice(start, start + CHUNK);
@@ -117,14 +122,16 @@ export async function syncEbayOrders(tenantId: string, deps: OrderSyncDeps = {})
           params.push(...orderValues(o));
           return `($1, ${ORDER_COLS.map((_, n) => `$${base + n + 1}`).join(', ')}, $2)`;
         });
-        await client.query(
+        const upserted = await client.query<{ inserted: boolean }>(
           `INSERT INTO ebay_orders (tenant_id, ${ORDER_COLS.join(', ')}, synced_at)
            VALUES ${tuples.join(', ')}
            ON CONFLICT (tenant_id, order_id) DO UPDATE SET
              ${ORDER_COLS.filter((c) => c !== 'order_id').map((c) => `${c} = EXCLUDED.${c}`).join(', ')},
-             synced_at = EXCLUDED.synced_at`,
+             synced_at = EXCLUDED.synced_at
+           RETURNING (xmax = 0) AS inserted`,
           params,
         );
+        newOrders += upserted.rows.filter((r) => r.inserted).length;
       }
 
       const lines = orders.flatMap((o) => o.lines.map((l) => ({ orderId: o.orderId, ...l })));
@@ -169,7 +176,7 @@ export async function syncEbayOrders(tenantId: string, deps: OrderSyncDeps = {})
       return (missing.rows[0]?.n as number | undefined) ?? 0;
     });
 
-    return { orders: orders.length, linesWithoutCost, warnings };
+    return { orders: orders.length, newOrders, firstRun: last === null, linesWithoutCost, warnings };
   } catch (err) {
     if (err instanceof EbayTradingError) {
       if (err.needsReconnect) {
