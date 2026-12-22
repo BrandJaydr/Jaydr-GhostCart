@@ -166,18 +166,35 @@ Things to know when setting up each outside channel:
   the consent box. Messages may be charged to your Meta account.
 - Each person is told at most once an hour, only after 10 minutes away, and only with a headline and a link.
 
-Away-delivery (email, WhatsApp), 90-day cleanup and the one-time "Connect your eBay account" nudge run in one job:
+### Scheduled work
 
-- **With the worker** (`npm run worker`): it runs automatically every minute.
-- **Without a worker** (for example Vercel free hosting): set `CRON_SECRET` and have any free cron service call the
-  route every 5 minutes, with the token in a header:
+One regular job sends away-notifications (email, WhatsApp), deletes read notices after 90 days, posts the one-time
+"Connect your eBay account" nudge, and syncs the eBay accounts that are due: orders and buyer messages about every
+15 minutes, listings and watchers about every hour. After a sync it also flags listings that need a look:
+
+- **Watched but not selling:** 5 or more watchers, listed for at least 7 days, no sale in the last 7 days.
+- **Selling fast:** 3 or more sold in 24 hours, so check your supplier still has stock.
+
+Something has to start that job. Pick one:
+
+- **The worker** (`npm run worker`) runs it every 5 minutes.
+- **Your host's cron** (for example Hostinger): set `CRON_SECRET` on the app, copy
+  [`scripts/cron-ping.sh`](scripts/cron-ping.sh) to the server, put `APP_URL` and the same `CRON_SECRET` in a private
+  file outside the web folder, and run the script every 15 minutes. The script explains the details.
+- **GitHub Actions**, as a fallback: add the repository secrets `APP_URL` and `CRON_SECRET`, and set the repository
+  variable `SCHEDULED_TICK` to `on`. GitHub can run scheduled jobs late.
+- **Any other cron service** that can send a header:
 
   ```bash
-  curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-app.example.com/api/notifications/deliver
+  curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-app.example.com/api/cron/tick
   ```
 
-  It answers `503` when `CRON_SECRET` is unset and `401` for a wrong token. A cron service that can only send GET
-  works too. Running the worker and the cron ping together is safe: each email is claimed first, so it is sent once.
+The route answers `503` when `CRON_SECRET` is unset and `401` for a wrong token, and accepts GET too. Running more than
+one of these at once is safe: each seller and each email is claimed first. The older `/api/notifications/deliver` still
+works, but only sends notifications.
+
+> **On Neon's free plan, ping every 15 minutes, not more often.** Neon sleeps after 5 idle minutes and includes 100
+> compute-hours a month. A ping every 5 minutes keeps it awake all month and runs out.
 
 ---
 

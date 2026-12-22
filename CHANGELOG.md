@@ -2,6 +2,21 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-22 — Scheduled eBay syncs and "Needs attention" (branch `claude/ebay-scheduled-sync`, not yet merged)
+
+GhostCart now keeps your eBay data fresh on its own. **Sync now** still works and still does everything at once.
+
+- **Two clocks per seller:** orders and buyer messages about every 15 minutes, listings and watchers about every hour. If eBay is having trouble, GhostCart waits longer each time (15 minutes, up to 2 hours) and tells you once, not on every try. If only the listings service is down, orders keep coming in.
+- **Two new notices.** *Watched but not selling*: 5 or more watchers, listed for a week, no sale in 7 days. *Selling fast*: 3 or more sold in 24 hours, so check your supplier's stock. Each is one grouped notice, and a listing is announced once, then again only if it stops and starts matching, or after 14 days.
+- **Reconnect notices** now also come from the orders and messages reads, not just listings. A seller who needs to reconnect is left alone until they do.
+- **One address starts all scheduled work:** `POST /api/cron/tick`, with the `CRON_SECRET` token. It sends waiting notifications, then syncs whoever is due. Overlapping calls are safe. The worker now does the same every 5 minutes (it used to send notifications every minute).
+- **Ways to call it:** `scripts/cron-ping.sh` for a host's own cron, and an opt-in GitHub Actions workflow as a fallback. The README explains both, and why Neon's free plan needs 15 minutes between calls.
+- New migration `0030_ebay_scheduled_sync.sql`. No new environment variables.
+
+Verified honestly: type check, lint (0 warnings), unit tests (740 passing) and a production build all pass. Against real Postgres and a local stand-in for eBay, through the real route, I checked: a first sync that stays quiet about history; a light run that skips listings and an hourly run that reads them; the 15, 30, 60 minute back-off with a single notice; recovery; one reconnect notice; both rules, including their edges; five racing claims with one winner; and the pinger script with a right, wrong and missing secret.
+
+**Not verified from here:** real eBay, a real host cron job, the GitHub Actions workflow, Neon itself, and the worker's timer, which needs Redis.
+
 ## 2026-12-22 — Notification center (branch `claude/island-ui-pages`, not yet merged)
 
 Important things now reach you, in GhostCart and outside it.
