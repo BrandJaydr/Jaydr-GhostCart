@@ -7,18 +7,32 @@ const min = (m: number) => new Date(NOW.getTime() - m * 60_000);
 interface Row {
   id: string; user_id: string; type: string; title: string; link: string | null;
   updated_at: Date; read_at: Date | null; dismissed_at: Date | null; emailed_at: Date | null;
+  group_key?: string | null;
 }
 interface User { id: string; email: string; last_seen_at: Date | null; channels: unknown; email_enabled: boolean; last_digest_at: Date | null }
 
 let users: User[] = [];
 let rows: Row[] = [];
 let queries: string[] = [];
+/** The workspace as the nudge sees it. */
+let tenant = { createdAt: min(0), hasEbay: false, nudge: false };
+const createNotice = vi.fn();
+const poolQuery = vi.fn();
 
 const waiting = (r: Row, userId: string, types: string[]) =>
   r.user_id === userId && !r.read_at && !r.dismissed_at && !r.emailed_at && types.includes(r.type);
 
 /** Just enough SQL to honour the claim statements the way Postgres would. */
+vi.mock('@/lib/notifications/create', () => ({
+  createNotice: async (...a: unknown[]) => {
+    createNotice(...a);
+    tenant.nudge = true;
+    return [];
+  },
+}));
+
 vi.mock('@/lib/db/index', () => ({
+  db: { query: (...a: unknown[]) => poolQuery(...a) },
   withTenant: async (_t: string, fn: (c: unknown) => unknown) =>
     fn({
       query: async (sql: string, params: unknown[] = []) => {
@@ -50,6 +64,21 @@ vi.mock('@/lib/db/index', () => ({
           for (const r of hit) r.emailed_at = now;
           return { rows: hit.map((r) => ({ id: r.id, title: r.title, link: r.link })), rowCount: hit.length };
         }
+        if (sql.includes('pg_advisory_xact_lock')) return { rows: [], rowCount: 1 };
+        if (sql.includes('DELETE FROM notifications')) {
+          const [now] = params as [Date];
+          const keep = rows.filter(
+            (r) => !(r.read_at && r.read_at.getTime() < now.getTime() - 90 * 86_400_000 && r.group_key !== 'nudge-connect-ebay'),
+          );
+          const deleted = rows.length - keep.length;
+          rows = keep;
+          return { rows: [], rowCount: deleted };
+        }
+        if (sql.includes('FROM tenants t')) {
+          const [, now] = params as [string, Date];
+          const due = tenant.createdAt.getTime() < now.getTime() - 86_400_000 && !tenant.hasEbay && !tenant.nudge;
+          return { rows: due ? [{ '?column?': 1 }] : [], rowCount: due ? 1 : 0 };
+        }
         if (sql.includes('emailed_at = NULL')) {
           const [ids] = params as [string[]];
           for (const r of rows) if (ids.includes(r.id)) r.emailed_at = null;
@@ -60,7 +89,7 @@ vi.mock('@/lib/db/index', () => ({
     }),
 }));
 
-const { runDelivery } = await import('@/lib/notifications/deliver');
+const { runDelivery, runAllDeliveries } = await import('@/lib/notifications/deliver');
 
 const user = (over: Partial<User> = {}): User => ({
   id: 'u1', email: 'sam@example.test', last_seen_at: null, channels: null, email_enabled: true, last_digest_at: null, ...over,
@@ -77,6 +106,9 @@ beforeEach(() => {
   users = [user()];
   rows = [];
   queries = [];
+  tenant = { createdAt: NOW, hasEbay: false, nudge: false };
+  createNotice.mockClear();
+  poolQuery.mockReset();
   sendEmail.mockReset().mockResolvedValue(true);
   process.env.SMTP_HOST = 'smtp.example.test';
   process.env.EMAIL_FROM = 'x@example.test';
@@ -186,7 +218,106 @@ describe('runDelivery: email digest', () => {
     delete process.env.SMTP_HOST;
     rows = [row('a', 30)];
     await expect(runDelivery(TENANT, NOW)).resolves.toEqual({ emails: 0, whatsapp: 0, nudges: 0, purged: 0 });
-    expect(queries).toHaveLength(0);
+    expect(queries.filter((q) => q.includes('JOIN notification_prefs'))).toHaveLength(0);
     expect(rows[0].emailed_at).toBeNull();
+  });
+});
+
+describe('runDelivery: retention', () => {
+  it('deletes read notices older than 90 days, keeps newer ones and any unread one', async () => {
+    const daysAgo = (d: number) => min(d * 1440);
+    rows = [
+      row('old-read', 1, { read_at: daysAgo(91) }),
+      row('recent-read', 1, { read_at: daysAgo(89) }),
+      row('ancient-unread', 200 * 1440, { read_at: null, emailed_at: daysAgo(199) }),
+    ];
+    const r = await runDelivery(TENANT, NOW, deps());
+    expect(r.purged).toBe(1);
+    expect(rows.map((x) => x.id).sort()).toEqual(['ancient-unread', 'recent-read']);
+  });
+
+  it('keeps the Connect-eBay nudge even after it was read long ago, so it is never posted twice', async () => {
+    rows = [row('nudge', 1, { read_at: min(100 * 1440), group_key: 'nudge-connect-ebay' })];
+    expect((await runDelivery(TENANT, NOW, deps())).purged).toBe(0);
+    expect(rows).toHaveLength(1);
+  });
+
+  it('still purges when email is not set up', async () => {
+    delete process.env.SMTP_HOST;
+    rows = [row('old-read', 1, { read_at: min(91 * 1440) })];
+    expect((await runDelivery(TENANT, NOW)).purged).toBe(1);
+  });
+});
+
+describe('runDelivery: Connect-eBay nudge', () => {
+  it('posts the nudge once for a workspace older than a day with no eBay connection', async () => {
+    tenant = { createdAt: min(2 * 1440), hasEbay: false, nudge: false };
+    const first = await runDelivery(TENANT, NOW, deps());
+    expect(first.nudges).toBe(1);
+    expect(createNotice).toHaveBeenCalledTimes(1);
+    expect(createNotice).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: TENANT,
+        type: 'system',
+        source: 'ghostcart',
+        title: 'Connect your eBay account',
+        link: '/selling',
+        groupKey: 'nudge-connect-ebay',
+      }),
+    );
+    expect((await runDelivery(TENANT, NOW, deps())).nudges).toBe(0);
+    expect(createNotice).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for a workspace younger than a day', async () => {
+    tenant = { createdAt: min(12 * 60), hasEbay: false, nudge: false };
+    expect((await runDelivery(TENANT, NOW, deps())).nudges).toBe(0);
+    expect(createNotice).not.toHaveBeenCalled();
+  });
+
+  it('does not nudge a workspace that already connected eBay', async () => {
+    tenant = { createdAt: min(5 * 1440), hasEbay: true, nudge: false };
+    expect((await runDelivery(TENANT, NOW, deps())).nudges).toBe(0);
+  });
+
+  it('serialises concurrent checks so two overlapping runs post one nudge', async () => {
+    tenant = { createdAt: min(2 * 1440), hasEbay: false, nudge: false };
+    await Promise.all([runDelivery(TENANT, NOW, deps()), runDelivery(TENANT, NOW, deps())]);
+    expect(queries.some((q) => q.includes('pg_advisory_xact_lock'))).toBe(true);
+  });
+});
+
+describe('runAllDeliveries', () => {
+  const run = vi.fn();
+  beforeEach(() => run.mockReset());
+
+  it('runs every workspace the database says is due and sums the results', async () => {
+    poolQuery.mockResolvedValue({ rows: [{ tenant_id: 't1' }, { tenant_id: 't2' }] });
+    run.mockResolvedValueOnce({ emails: 1, whatsapp: 0, nudges: 1, purged: 2 });
+    run.mockResolvedValueOnce({ emails: 2, whatsapp: 1, nudges: 0, purged: 0 });
+    const r = await runAllDeliveries(NOW, { run });
+    expect(poolQuery.mock.calls[0][0]).toContain('notification_tenants_due()');
+    expect(r).toEqual({ tenants: 2, emails: 3, whatsapp: 1, nudges: 1, purged: 2 });
+    expect(run).toHaveBeenNthCalledWith(1, 't1', NOW);
+    expect(run).toHaveBeenNthCalledWith(2, 't2', NOW);
+  });
+
+  it('keeps going when one workspace throws', async () => {
+    poolQuery.mockResolvedValue({ rows: [{ tenant_id: 't1' }, { tenant_id: 't2' }] });
+    run.mockRejectedValueOnce(new Error('boom'));
+    run.mockResolvedValueOnce({ emails: 2, whatsapp: 0, nudges: 0, purged: 1 });
+    const r = await runAllDeliveries(NOW, { run });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(r).toEqual({ tenants: 2, emails: 2, whatsapp: 0, nudges: 0, purged: 1 });
+  });
+
+  it('returns zeros when nothing is due', async () => {
+    poolQuery.mockResolvedValue({ rows: [] });
+    expect(await runAllDeliveries(NOW, { run })).toEqual({ tenants: 0, emails: 0, whatsapp: 0, nudges: 0, purged: 0 });
+  });
+
+  it('returns zeros, without throwing, when the due list cannot be read', async () => {
+    poolQuery.mockRejectedValue(new Error('db down'));
+    expect(await runAllDeliveries(NOW, { run })).toEqual({ tenants: 0, emails: 0, whatsapp: 0, nudges: 0, purged: 0 });
   });
 });

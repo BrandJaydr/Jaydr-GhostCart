@@ -143,6 +143,26 @@ npm run secrets:rotate       # back up + regenerate secrets in .env
 ./scripts/decrypt-env.sh     # decrypt .env.age -> .env
 ```
 
+### Notifications and delivery
+
+Everything lands in the in-app inbox (the bell and `/notifications`). To also reach people when they are away,
+set the variables in `.env.example` under **Notifications**: `WEB_PUSH_*` (browser alerts; `npm run gen:vapid`
+prints a key pair), `SMTP_*` + `EMAIL_FROM` (email digest) and `WHATSAPP_*` (WhatsApp alerts). A channel whose
+variables are unset is hidden in Settings and skipped by the job, never an error.
+
+Away-delivery (email, WhatsApp), 90-day cleanup and the one-time "Connect your eBay account" nudge run in one job:
+
+- **With the worker** (`npm run worker`): it runs automatically every minute.
+- **Without a worker** (for example Vercel free hosting): set `CRON_SECRET` and have any free cron service call the
+  route every 5 minutes, with the token in a header:
+
+  ```bash
+  curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-app.example.com/api/notifications/deliver
+  ```
+
+  It answers `503` when `CRON_SECRET` is unset and `401` for a wrong token. A cron service that can only send GET
+  works too. Running the worker and the cron ping together is safe: each email is claimed first, so it is sent once.
+
 ---
 
 ## 🔁 CI/CD & Automated Workflows

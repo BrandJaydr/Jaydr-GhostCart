@@ -1,13 +1,14 @@
 /**
- * Delivery runner: the "you've been away" channels (email now; WhatsApp,
- * retention and the Connect-eBay nudge join in later tasks).
+ * Delivery runner: the "you've been away" channels (email now; WhatsApp joins
+ * in a later task), retention, and the one-time Connect-eBay nudge.
  *
  * Runs from the worker and from /api/notifications/deliver, and may overlap
  * itself, so every send is claimed first with a single UPDATE: a second run
  * that races the first claims nothing.
  */
 
-import { withTenant } from '@/lib/db/index';
+import { db, withTenant } from '@/lib/db/index';
+import { createNotice } from './create';
 import { buildDigest, emailConfigured, sendEmail as sendSmtp, type EmailMessage } from './channels/email';
 import { digestDue } from './rules';
 import { NOTICE_TYPES, channelOn, type ChannelMatrix } from './types';
@@ -125,6 +126,42 @@ async function runEmail(tenantId: string, now: Date, deps: DeliveryDeps): Promis
   return sent;
 }
 
+// Read notices are deleted after 90 days. The Connect-eBay nudge is the exception: it is the
+// record that the nudge was already shown, so deleting it would make the nudge come back.
+const PURGE = `
+  DELETE FROM notifications
+   WHERE read_at IS NOT NULL AND read_at < $1::timestamptz - interval '90 days'
+     AND group_key IS DISTINCT FROM 'nudge-connect-ebay'`;
+
+const NUDGE_DUE = `
+  SELECT 1 FROM tenants t
+   WHERE t.id = $1 AND t.created_at < $2::timestamptz - interval '1 day'
+     AND NOT EXISTS (SELECT 1 FROM marketplace_connections c WHERE c.tenant_id = t.id AND c.marketplace = 'ebay')
+     AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.tenant_id = t.id AND n.group_key = 'nudge-connect-ebay')`;
+
+async function runPurge(tenantId: string, now: Date): Promise<number> {
+  return withTenant(tenantId, async (c) => (await c.query(PURGE, [now])).rowCount ?? 0);
+}
+
+/** One "Connect your eBay account" notice per workspace, a day after sign-up, until eBay is connected. */
+async function runNudge(tenantId: string, now: Date): Promise<number> {
+  return withTenant(tenantId, async (c) => {
+    // Overlapping runs queue here, so the second one sees the first one's notice and stops.
+    await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`nudge-connect-ebay:${tenantId}`]);
+    if (!(await c.query(NUDGE_DUE, [tenantId, now])).rowCount) return 0;
+    await createNotice({
+      tenantId,
+      type: 'system',
+      source: 'ghostcart',
+      title: 'Connect your eBay account',
+      body: 'Connect eBay to see your listings, orders and profit here.',
+      link: '/selling',
+      groupKey: 'nudge-connect-ebay',
+    });
+    return 1;
+  });
+}
+
 export async function runDelivery(
   tenantId: string,
   now: Date = new Date(),
@@ -136,5 +173,52 @@ export async function runDelivery(
   } catch (err) {
     console.error('[notifications] email delivery failed:', (err as Error).message);
   }
+  try {
+    result.purged = await runPurge(tenantId, now);
+  } catch (err) {
+    console.error('[notifications] retention failed:', (err as Error).message);
+  }
+  try {
+    result.nudges = await runNudge(tenantId, now);
+  } catch (err) {
+    console.error('[notifications] nudge failed:', (err as Error).message);
+  }
   return result;
+}
+
+export interface DeliverySummary extends DeliveryResult {
+  tenants: number;
+}
+
+/** Every workspace with something to do. One workspace failing never stops the next. */
+export async function runAllDeliveries(
+  now: Date = new Date(),
+  deps: { run?: (tenantId: string, now?: Date) => Promise<DeliveryResult> } = {},
+): Promise<DeliverySummary> {
+  const run = deps.run ?? runDelivery;
+  const total: DeliverySummary = { tenants: 0, emails: 0, whatsapp: 0, nudges: 0, purged: 0 };
+
+  let ids: string[];
+  try {
+    ids = (await db.query<{ tenant_id: string }>('SELECT tenant_id FROM notification_tenants_due()')).rows.map(
+      (r) => r.tenant_id,
+    );
+  } catch (err) {
+    console.error('[notifications] could not list workspaces to deliver to:', (err as Error).message);
+    return total;
+  }
+
+  total.tenants = ids.length;
+  for (const id of ids) {
+    try {
+      const r = await run(id, now);
+      total.emails += r.emails;
+      total.whatsapp += r.whatsapp;
+      total.nudges += r.nudges;
+      total.purged += r.purged;
+    } catch (err) {
+      console.error('[notifications] delivery failed for one workspace:', (err as Error).message);
+    }
+  }
+  return total;
 }

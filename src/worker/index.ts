@@ -24,6 +24,7 @@ import { randomUUID } from 'node:crypto';
 import { persistImport } from '../lib/import/persist.js';
 import { notify } from '../lib/alerts/index.js';
 import { processScheduledRefreshes } from './scheduler.js';
+import { runAllDeliveries } from '../lib/notifications/deliver.js';
 import {
   ALIEXPRESS_TOKEN_REFRESH_INTERVAL_MS,
   processAliExpressTokenRefreshes,
@@ -43,6 +44,15 @@ const schedulerTimer = setInterval(() => {
 void processScheduledRefreshes().catch((err) => {
   console.error('[Worker] Initial scheduled refresh check failed:', (err as Error).message);
 });
+
+// Notification delivery: idle email digests, retention and the Connect-eBay nudge.
+// The same job is reachable at POST /api/notifications/deliver for hosts without a worker.
+const NOTIFICATION_INTERVAL_MS = 60_000;
+const notificationTimer = setInterval(() => {
+  void runAllDeliveries().catch((err) => {
+    console.error('[Worker] Notification delivery tick failed:', (err as Error).message);
+  });
+}, NOTIFICATION_INTERVAL_MS);
 
 // GC-303: rotate expiring AliExpress tokens on a dedicated tick. Failures are
 // alerted inside the processor (see aliexpress-token-refresh.ts); this catch is
@@ -552,6 +562,7 @@ process.on('SIGTERM', async () => {
   console.warn('[Worker] Shutting down...');
   clearInterval(schedulerTimer);
   clearInterval(tokenRefreshTimer);
+  clearInterval(notificationTimer);
   await Promise.allSettled([importWorker.close(), refreshWorker.close(), listingWorker.close()]);
   process.exit(0);
 });
