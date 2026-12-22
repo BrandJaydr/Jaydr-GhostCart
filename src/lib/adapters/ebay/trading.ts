@@ -157,8 +157,11 @@ function parseItem(item: XmlNode, status: SellingList, txn?: XmlNode, asOf?: str
   };
 }
 
-/** Parse a GetMyeBaySelling response for one list. Throws EbayTradingError on an eBay failure. */
-export function parseGetMyeBaySelling(xml: string, list: SellingList, requestedPage = 1): SellingPage {
+/**
+ * Read any Trading API response and throw EbayTradingError when eBay reports a failure.
+ * Returns the root element. Shared by every Trading call (selling list, messages, ...).
+ */
+export function parseTradingResponse(xml: string): XmlNode {
   let root: XmlNode;
   try {
     root = parseXml(xml);
@@ -179,6 +182,12 @@ export function parseGetMyeBaySelling(xml: string, list: SellingList, requestedP
       code !== null && RATE_LIMIT_CODES.has(code),
     );
   }
+  return root;
+}
+
+/** Parse a GetMyeBaySelling response for one list. Throws EbayTradingError on an eBay failure. */
+export function parseGetMyeBaySelling(xml: string, list: SellingList, requestedPage = 1): SellingPage {
+  const root = parseTradingResponse(xml);
 
   const asOf = textOf(root, 'Timestamp');
   const container = child(root, LIST_ELEMENT[list]);
@@ -216,21 +225,27 @@ export function parseGetMyeBaySelling(xml: string, list: SellingList, requestedP
   };
 }
 
-export interface FetchSellingOptions {
+export interface TradingCallOptions {
   accessToken: string;
   environment: 'sandbox' | 'production';
-  list: SellingList;
-  page: number;
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
 }
 
+export interface FetchSellingOptions extends TradingCallOptions {
+  list: SellingList;
+  page: number;
+}
+
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** Fetch one page of one list. Retries once on a 429 or 5xx from eBay. */
-export async function fetchSellingPage(opts: FetchSellingOptions): Promise<SellingPage> {
-  const { accessToken, environment, list, page, fetchImpl = fetch, sleep = defaultSleep } = opts;
-  const body = buildGetMyeBaySellingRequest(list, page);
+/**
+ * POST one Trading API call and return the response text. Retries once on a 429 or 5xx.
+ * A 401/403 means the token is no longer accepted. A failure Ack still arrives as HTTP 200
+ * with the reason in the XML, so the caller runs the text through parseTradingResponse.
+ */
+export async function postTradingCall(callName: string, body: string, opts: TradingCallOptions): Promise<string> {
+  const { accessToken, environment, fetchImpl = fetch, sleep = defaultSleep } = opts;
 
   for (let attempt = 1; ; attempt++) {
     const res = await fetchImpl(tradingUrl(environment), {
@@ -238,7 +253,7 @@ export async function fetchSellingPage(opts: FetchSellingOptions): Promise<Selli
       headers: {
         'Content-Type': 'text/xml',
         'X-EBAY-API-COMPATIBILITY-LEVEL': TRADING_COMPATIBILITY_LEVEL,
-        'X-EBAY-API-CALL-NAME': 'GetMyeBaySelling',
+        'X-EBAY-API-CALL-NAME': callName,
         'X-EBAY-API-SITEID': '0',
         'X-EBAY-API-IAF-TOKEN': accessToken,
       },
@@ -255,8 +270,12 @@ export async function fetchSellingPage(opts: FetchSellingOptions): Promise<Selli
       }
       throw new EbayTradingError(`eBay is unavailable right now (HTTP ${res.status})`, String(res.status), false, true);
     }
-    const text = await res.text();
-    // A failure Ack still comes back as HTTP 200 with the reason in the XML.
-    return parseGetMyeBaySelling(text, list, page);
+    return res.text();
   }
+}
+
+/** Fetch one page of one list. Retries once on a 429 or 5xx from eBay. */
+export async function fetchSellingPage(opts: FetchSellingOptions): Promise<SellingPage> {
+  const text = await postTradingCall('GetMyeBaySelling', buildGetMyeBaySellingRequest(opts.list, opts.page), opts);
+  return parseGetMyeBaySelling(text, opts.list, opts.page);
 }

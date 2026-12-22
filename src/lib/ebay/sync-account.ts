@@ -1,13 +1,19 @@
 /**
- * "Sync now": listings first (they matter most), then orders.
- * A problem reading orders never undoes a good listings sync; it comes back
- * as a warning instead.
+ * "Sync now": listings first (they matter most), then orders, then buyer messages.
+ * A problem reading orders or messages never undoes a good listings sync (or each
+ * other); it comes back as a warning instead.
  */
 
 import { syncEbayListings, type SyncDeps, type SyncSummary } from '@/lib/ebay/sync-listings';
 import { syncEbayOrders, type OrderSyncSummary } from '@/lib/ebay/sync-orders';
+import { syncEbayMessages } from '@/lib/ebay/sync-messages';
 import { EbaySyncError } from '@/lib/ebay/connection';
-import { postOrderNotices, postReconnectNotice, postSyncFailureNotice } from '@/lib/notifications/sources/ebay';
+import {
+  postMessageNotices,
+  postOrderNotices,
+  postReconnectNotice,
+  postSyncFailureNotice,
+} from '@/lib/notifications/sources/ebay';
 
 export interface AccountSyncSummary extends SyncSummary {
   /** Null when orders couldn't be read this time (see warnings). */
@@ -37,6 +43,15 @@ export async function syncEbayAccount(tenantId: string, deps: SyncDeps = {}): Pr
     const msg = err instanceof EbaySyncError ? err.message : 'something went wrong';
     if (!(err instanceof EbaySyncError)) console.error('[ebay sync] orders failed:', (err as Error).message);
     warnings.push(`Couldn't read orders: ${msg}`);
+  }
+
+  try {
+    const messages = await syncEbayMessages(tenantId, deps);
+    await postMessageNotices(tenantId, messages);
+  } catch (err) {
+    const msg = err instanceof EbaySyncError ? err.message : 'something went wrong';
+    if (!(err instanceof EbaySyncError)) console.error('[ebay sync] messages failed:', (err as Error).message);
+    warnings.push(`Couldn't read messages: ${msg}`);
   }
 
   return {

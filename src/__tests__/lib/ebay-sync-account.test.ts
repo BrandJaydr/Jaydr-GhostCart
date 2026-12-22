@@ -2,14 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const listings = vi.fn();
 const orders = vi.fn();
+const messages = vi.fn();
+vi.mock('@/lib/ebay/sync-messages', () => ({ syncEbayMessages: (...a: unknown[]) => messages(...a) }));
 vi.mock('@/lib/ebay/sync-listings', () => ({ syncEbayListings: (...a: unknown[]) => listings(...a) }));
 vi.mock('@/lib/ebay/sync-orders', () => ({ syncEbayOrders: (...a: unknown[]) => orders(...a) }));
 
 const postOrders = vi.fn();
+const postMessages = vi.fn();
 const postReconnect = vi.fn();
 const postFailure = vi.fn();
 vi.mock('@/lib/notifications/sources/ebay', () => ({
   postOrderNotices: (...a: unknown[]) => postOrders(...a),
+  postMessageNotices: (...a: unknown[]) => postMessages(...a),
   postReconnectNotice: (...a: unknown[]) => postReconnect(...a),
   postSyncFailureNotice: (...a: unknown[]) => postFailure(...a),
 }));
@@ -22,6 +26,8 @@ const L = { active: 3, sold: 1, unsold: 0, ended: 0, linked: 1, partial: false, 
 beforeEach(() => {
   listings.mockReset();
   orders.mockReset();
+  messages.mockReset().mockResolvedValue({ newMessages: 0, firstRun: false });
+  postMessages.mockReset().mockResolvedValue(undefined);
   postOrders.mockReset().mockResolvedValue(undefined);
   postReconnect.mockReset().mockResolvedValue(undefined);
   postFailure.mockReset().mockResolvedValue(undefined);
@@ -99,5 +105,53 @@ describe('syncEbayAccount', () => {
     await expect(syncEbayAccount('t')).rejects.toMatchObject({ kind: 'not_connected' });
     expect(postReconnect).not.toHaveBeenCalled();
     expect(postFailure).not.toHaveBeenCalled();
+  });
+
+  it('reads buyer messages after orders and posts their notice', async () => {
+    listings.mockResolvedValue(L);
+    orders.mockResolvedValue({ orders: 1, newOrders: 0, firstRun: false, linesWithoutCost: 0, warnings: [] });
+    messages.mockResolvedValue({ newMessages: 2, firstRun: false });
+    const s = await syncEbayAccount('t');
+    expect(postMessages).toHaveBeenCalledWith('t', { newMessages: 2, firstRun: false });
+    expect(s.partial).toBe(false);
+  });
+
+  it('turns a message-sync failure into a warning and keeps listings and orders', async () => {
+    listings.mockResolvedValue(L);
+    orders.mockResolvedValue({ orders: 4, newOrders: 1, firstRun: false, linesWithoutCost: 0, warnings: [] });
+    messages.mockRejectedValue(new EbaySyncError('eBay is unavailable right now (HTTP 503)', 'ebay_error'));
+    const s = await syncEbayAccount('t');
+    expect(s.active).toBe(3);
+    expect(s.orders).toEqual({ synced: 4, linesWithoutCost: 0 });
+    expect(s.partial).toBe(true);
+    expect(s.warnings.join(' ')).toMatch(/Couldn't read messages: eBay is unavailable/);
+    expect(postMessages).not.toHaveBeenCalled();
+    expect(postOrders).toHaveBeenCalled();
+  });
+
+  it('still reads messages when orders could not be read', async () => {
+    listings.mockResolvedValue(L);
+    orders.mockRejectedValue(new EbaySyncError('down', 'ebay_error'));
+    messages.mockResolvedValue({ newMessages: 1, firstRun: false });
+    await syncEbayAccount('t');
+    expect(postMessages).toHaveBeenCalledWith('t', { newMessages: 1, firstRun: false });
+  });
+
+  it('hides an unexpected message error behind a plain warning', async () => {
+    listings.mockResolvedValue(L);
+    orders.mockResolvedValue({ orders: 0, newOrders: 0, firstRun: false, linesWithoutCost: 0, warnings: [] });
+    messages.mockRejectedValue(new Error('connect ECONNREFUSED 10.0.0.5:5432'));
+    const s = await syncEbayAccount('t');
+    expect(s.warnings.join(' ')).toMatch(/Couldn't read messages/);
+    expect(s.warnings.join(' ')).not.toContain('10.0.0.5');
+  });
+
+  it('does not let a failing notice break the sync', async () => {
+    listings.mockResolvedValue(L);
+    orders.mockResolvedValue({ orders: 0, newOrders: 0, firstRun: false, linesWithoutCost: 0, warnings: [] });
+    messages.mockResolvedValue({ newMessages: 1, firstRun: false });
+    postMessages.mockRejectedValue(new Error('inbox exploded'));
+    const s = await syncEbayAccount('t');
+    expect(s.active).toBe(3);
   });
 });

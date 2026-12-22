@@ -1,6 +1,6 @@
 # eBay account sync: plan
 
-Status: steps 1 to 3 of §7 are built (2026-12-20, branch `claude/island-ui-pages`). Steps 4 to 6 are not started.
+Status: steps 1 to 3 of §7 are built (2026-12-20, branch `claude/island-ui-pages`), plus buyer-message headers for the notification center (2026-12-22, see §7 "Built alongside"). Steps 4 to 6 are not started.
 
 **What is and isn't verified.** Checked against eBay's real sandbox on 2026-12-20 (an OAuth user token for a test seller; three test listings created through `AddFixedPriceItem` and `AddItem`):
 
@@ -125,6 +125,8 @@ Migration `0025_ebay_account_sync.sql` (all tables tenant-scoped, with RLS like 
    - Not subtracted, because GhostCart doesn't know them: postage paid to a carrier, ad fees and returns that eBay doesn't report as refunds. A fully refunded order is shown as Refunded and left out of profit; cancelled orders are shown as Cancelled.
    - Privacy: only the buyer's country is stored. Buyer name, username and address are dropped when the order is read, and the raw order is not saved.
    - **Not yet checked against real eBay.** The sandbox has no orders (it needs a second, buyer, account), and this session's network only injects the Trading API header, so the Fulfillment call has not been made for real. The JSON shape comes from eBay's documentation. Two assumptions to confirm on the first real order: that `lineItemCost` is the line total (price × quantity), and that `totalMarketplaceFee` is present on the order. The sync warns when an order's lines don't add up to its item subtotal.
+   - **Built alongside (notification center):** Sync now also reads buyer-message *headers* with Trading API `GetMyMessages` (`DetailLevel ReturnHeaders`, inbox folder 0) so the inbox can say "New eBay buyer message". Only the message id, item id, time and read flag are read or stored: the parser discards the sender and subject, and eBay's own notices (sender "eBay") are skipped. Ids go into `ebay_messages_seen` so each message is announced once; the first run (7-day look-back) records the existing inbox and announces nothing; later runs start an hour before the last poll. A failure reading messages is a warning and never undoes listings or orders.
+   - **Not checked against real eBay.** The XML request and response in `src/__tests__/fixtures/ebay/get-my-messages.xml` are **hand-written from eBay's `GetMyMessages` documentation, not recorded**, because no fresh sandbox user token was available to call it. Confirm on the first real call: the `Messages/Message` element names, that `Read` and `ReceiveDate` are present on headers, that `StartTime` filters as assumed, how many headers one call returns (the request has no pagination, so a very busy inbox could be cut short), and that eBay's own notices really arrive with sender `eBay`. The notice links to `https://mesg.ebay.com/mesgweb/ViewMessages/0` (`EBAY_INBOX_URL` in `sources/ebay.ts`), which has not been confirmed against the live site either, and which is the production host even for a sandbox account.
 4. Add `sell.analytics.readonly` to the connect flow, a reconnect banner, the traffic sync and the traffic columns.
 5. The worker schedule and the "Needs attention" rules.
 6. Later: notifications instead of polling, and price or Best Offer actions straight from the table (needs the write scopes we already have).

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  HAND-WRITTEN from eBay's GetMyMessages documentation (DetailLevel ReturnHeaders).
+  NOT recorded from a real eBay response, so field names and the shape of
+  Summary / Messages / Message are unverified against real eBay.
+  The sender and subject below are deliberately recognisable strings so tests
+  can prove they never leave the parser.
+-->
+<GetMyMessagesResponse xmlns="urn:ebay:apis:eBLBaseComponents">
+  <Timestamp>2026-12-21T09:00:00.000Z</Timestamp>
+  <Ack>Success</Ack>
+  <Version>1193</Version>
+  <Summary>
+    <TotalMessageCount>4</TotalMessageCount>
+    <TotalUnreadMessageCount>2</TotalUnreadMessageCount>
+  </Summary>
+  <Messages>
+    <Message>
+      <Sender>secret_buyer_42</Sender>
+      <RecipientUserID>the_seller</RecipientUserID>
+      <Subject>SECRET SUBJECT where is my parcel</Subject>
+      <MessageID>900000000001</MessageID>
+      <Read>false</Read>
+      <ReceiveDate>2026-12-21T08:30:00.000Z</ReceiveDate>
+      <ItemID>110000000001</ItemID>
+      <Folder><FolderID>0</FolderID></Folder>
+      <MessageType>ResponseToASQQuestion</MessageType>
+    </Message>
+    <Message>
+      <Sender>another_buyer</Sender>
+      <RecipientUserID>the_seller</RecipientUserID>
+      <Subject>SECRET SUBJECT 2 do you ship to Canada &amp; Mexico?</Subject>
+      <MessageID>900000000002</MessageID>
+      <Read>true</Read>
+      <ReceiveDate>2026-12-20T17:00:00.000Z</ReceiveDate>
+      <ItemID>110000000002</ItemID>
+      <Folder><FolderID>0</FolderID></Folder>
+    </Message>
+    <Message>
+      <Sender>third_buyer</Sender>
+      <RecipientUserID>the_seller</RecipientUserID>
+      <Subject>Question with no item</Subject>
+      <MessageID>900000000003</MessageID>
+      <Read>false</Read>
+      <ReceiveDate>2026-12-21T07:45:00.000Z</ReceiveDate>
+      <Folder><FolderID>0</FolderID></Folder>
+    </Message>
+    <Message>
+      <Sender>eBay</Sender>
+      <RecipientUserID>the_seller</RecipientUserID>
+      <Subject>Your listing has ended</Subject>
+      <MessageID>900000000004</MessageID>
+      <Read>false</Read>
+      <ReceiveDate>2026-12-21T06:00:00.000Z</ReceiveDate>
+      <ItemID>110000000003</ItemID>
+      <Folder><FolderID>0</FolderID></Folder>
+    </Message>
+  </Messages>
+</GetMyMessagesResponse>
