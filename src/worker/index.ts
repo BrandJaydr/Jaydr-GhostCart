@@ -25,6 +25,7 @@ import { persistImport } from '../lib/import/persist.js';
 import { notify } from '../lib/alerts/index.js';
 import { processScheduledRefreshes } from './scheduler.js';
 import { runAllDeliveries } from '../lib/notifications/deliver.js';
+import { postSupplierChangeNotice } from '../lib/notifications/sources/aliexpress.js';
 import {
   ALIEXPRESS_TOKEN_REFRESH_INTERVAL_MS,
   processAliExpressTokenRefreshes,
@@ -309,6 +310,22 @@ export const refreshWorker = new Worker(
     } catch (err) {
       persisted = false;
       console.error(`[Worker] Refresh persist failed for ${job.id}:`, (err as Error).message);
+    }
+
+    if (persisted) {
+      // Tell the seller about a big supplier price move or a sell-out, if they have an eBay
+      // draft of this product. The notice never fails the refresh.
+      try {
+        await postSupplierChangeNotice(tenantId, productId, {
+          title: product.title,
+          oldCents: oldPrice,
+          newCents: product.supplierPriceCents,
+          oldStock,
+          inStock: product.availability === 'in_stock',
+        });
+      } catch (err) {
+        console.error(`[Worker] Supplier change notice failed for ${job.id}:`, (err as Error).message);
+      }
     }
 
     return { productId, persisted, priceChanged, stockChanged };

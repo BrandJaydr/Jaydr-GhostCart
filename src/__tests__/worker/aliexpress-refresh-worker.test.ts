@@ -36,6 +36,8 @@ vi.mock('../../lib/db/index.js',()=>({
   withTenant:vi.fn(),
 }));
 
+const {mockPostChange}=vi.hoisted(()=>({mockPostChange:vi.fn()}));
+vi.mock('../../lib/notifications/sources/aliexpress.js',()=>({postSupplierChangeNotice:mockPostChange}));
 vi.mock('../../lib/queue/index.js',()=>({redis:{}}));
 vi.mock('../../lib/alerts/index.js',()=>({notify:vi.fn().mockResolvedValue(undefined)}));
 vi.mock('../../worker/scheduler.js',()=>({processScheduledRefreshes:vi.fn().mockResolvedValue(undefined)}));
@@ -108,6 +110,52 @@ describe('AliExpress product.refresh worker integration (GC-206)',()=>{
 
     const result=await (refreshWorker as unknown as {processFn:(job:Job)=>Promise<unknown>}).processFn(job);
     expect(mockFetchDetail).toHaveBeenCalledWith(SUPPLIER_PRODUCT_ID);
+    expect(result).toMatchObject({persisted:true});
+  });
+
+  it('tells the notification center what changed after a good refresh',async()=>{
+    mockPostChange.mockReset().mockResolvedValue(undefined);
+    mockFetchDetail.mockResolvedValue(aliexpressProductDetailFixture);
+    mockDbQuery
+      .mockResolvedValueOnce({rowCount:1,rows:[{supplier_price_cents:4210,current_stock:7,identifiers:{product_id:SUPPLIER_PRODUCT_ID}}]})
+      .mockResolvedValue({rowCount:1,rows:[{history_id:1,changed:true}]});
+    mockClientQuery.mockResolvedValue({rows:[],rowCount:0});
+    const job={id:'n-1',data:{productId:DB_PRODUCT_ID,tenantId:TENANT,supplierId:'aliexpress',refreshType:'both'}} as unknown as Job;
+    await (refreshWorker as unknown as {processFn:(job:Job)=>Promise<unknown>}).processFn(job);
+    expect(mockPostChange).toHaveBeenCalledTimes(1);
+    expect(mockPostChange).toHaveBeenCalledWith(TENANT,DB_PRODUCT_ID,{
+      title:expect.any(String),
+      oldCents:4210,
+      newCents:expect.any(Number),
+      oldStock:7,
+      inStock:expect.any(Boolean),
+    });
+  });
+
+  it('does not notify when the refresh could not be saved',async()=>{
+    mockPostChange.mockReset().mockResolvedValue(undefined);
+    mockFetchDetail.mockResolvedValue(aliexpressProductDetailFixture);
+    mockDbQuery
+      .mockResolvedValueOnce({rowCount:1,rows:[{supplier_price_cents:4210,current_stock:7,identifiers:{product_id:SUPPLIER_PRODUCT_ID}}]})
+      .mockResolvedValue({rowCount:1,rows:[{history_id:1,changed:true}]});
+    mockClientQuery.mockRejectedValue(new Error('db write failed'));
+    vi.spyOn(console,'error').mockImplementation(()=>undefined);
+    const job={id:'n-2',data:{productId:DB_PRODUCT_ID,tenantId:TENANT,supplierId:'aliexpress',refreshType:'both'}} as unknown as Job;
+    const result=await (refreshWorker as unknown as {processFn:(job:Job)=>Promise<unknown>}).processFn(job);
+    expect(result).toMatchObject({persisted:false});
+    expect(mockPostChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps a good refresh good when the notice cannot be posted',async()=>{
+    mockPostChange.mockReset().mockRejectedValue(new Error('inbox exploded'));
+    mockFetchDetail.mockResolvedValue(aliexpressProductDetailFixture);
+    mockDbQuery
+      .mockResolvedValueOnce({rowCount:1,rows:[{supplier_price_cents:4210,current_stock:7,identifiers:{product_id:SUPPLIER_PRODUCT_ID}}]})
+      .mockResolvedValue({rowCount:1,rows:[{history_id:1,changed:true}]});
+    mockClientQuery.mockResolvedValue({rows:[],rowCount:0});
+    vi.spyOn(console,'error').mockImplementation(()=>undefined);
+    const job={id:'n-3',data:{productId:DB_PRODUCT_ID,tenantId:TENANT,supplierId:'aliexpress',refreshType:'both'}} as unknown as Job;
+    const result=await (refreshWorker as unknown as {processFn:(job:Job)=>Promise<unknown>}).processFn(job);
     expect(result).toMatchObject({persisted:true});
   });
 });
