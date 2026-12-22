@@ -12,6 +12,8 @@ export interface ToastMessage {
   title: string;
   description?: string;
   duration?: number;
+  /** Buttons under the description. Clicking one runs it and closes the toast. */
+  actions?: { label: string; onClick: () => void }[];
   /** Set while the exit animation plays, just before the toast is removed. */
   leaving?: boolean;
 }
@@ -45,7 +47,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const newToast: ToastMessage = {
       ...toast,
       id,
-      duration: toast.duration ?? 5000,
+      duration: toast.duration ?? (toast.actions?.length ? 15000 : 5000),
     };
     setToasts((prev) => [...prev, newToast]);
 
@@ -94,6 +96,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <p className="font-medium text-sm text-foreground">{toast.title}</p>
               {toast.description && (
                 <p className="mt-1 text-sm text-muted-foreground">{toast.description}</p>
+              )}
+              {toast.actions && toast.actions.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {toast.actions.map((a, i) => (
+                    <button
+                      key={a.label}
+                      type="button"
+                      className={`${i === 0 ? 'btn-primary' : 'btn-secondary'} !min-h-[36px] px-3 text-xs`}
+                      onClick={() => {
+                        a.onClick();
+                        removeToast(toast.id);
+                      }}
+                    >
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
             <button

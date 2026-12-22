@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth/config';
 import { AppShell } from '@/components/layout/AppShell';
 import { ToastProvider } from '@/components/layout/ToastProvider';
+import { NotificationsProvider } from '@/components/notifications/NotificationsProvider';
 
 export default async function DashboardLayout({ children }: { readonly children: React.ReactNode }) {
   const session = await getServerSession(authOptions);
@@ -20,7 +21,9 @@ export default async function DashboardLayout({ children }: { readonly children:
 
   return (
     <ToastProvider>
-      <AppShell user={user}>{children}</AppShell>
+      <NotificationsProvider>
+        <AppShell user={user}>{children}</AppShell>
+      </NotificationsProvider>
     </ToastProvider>
   );
 }

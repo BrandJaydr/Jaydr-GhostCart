@@ -8,6 +8,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { UserMenu, type ShellUser } from './UserMenu';
 import { routeTitle } from './nav';
 import { SearchTrigger } from './CommandPalette';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 
 /** Top bar: a translucent floating island above the page content. */
 export function TopNav({ user }: { user: ShellUser }) {
@@ -30,6 +31,7 @@ export function TopNav({ user }: { user: ShellUser }) {
           Import product
         </Link>
       )}
+      <NotificationBell />
       <ThemeToggle />
       <UserMenu user={user} />
     </header>
