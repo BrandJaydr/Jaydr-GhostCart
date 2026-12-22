@@ -1,6 +1,14 @@
 # eBay scheduled syncs and "Needs attention": design
 
-Second of seven pieces agreed on 2026-12-21 (the first, the notification center, is in pull request 186). This is step 5 of `Docs/EBAY_ACCOUNT_SYNC_PLAN.md` §7. Status: **awaiting approval**.
+Second of seven pieces agreed on 2026-12-21 (the first, the notification center, is in pull request 186). This is step 5 of `Docs/EBAY_ACCOUNT_SYNC_PLAN.md` §7. Status: **approved by the owner on 2026-12-22**, with the hosting changes listed next.
+
+## Hosting decisions (2026-12-22, these win over anything below that differs)
+
+- The app will live at `ghostcart.jaydr.com` on the owner's Hostinger Cloud plan (Node.js, no worker), with the database on Neon Free, used as plain Postgres so it can move later.
+- The default pinger is a **host cron job** running a small script that reads the secret from a file outside the web folder. The GitHub Actions workflow stays as an opt-in fallback.
+- On Neon Free the ping runs every **15 minutes**, not 5. Neon sleeps after 5 idle minutes and allows 100 compute-hours a month; a 5-minute ping never lets it sleep (about 180 at the smallest size), while 15 minutes uses roughly 70. The worker, where there is one, still ticks every 5 minutes.
+- A seller counts as due up to 2 minutes early, so a 15-minute ping cannot just miss a 15-minute clock and turn it into 30.
+- Each ping runs notification delivery **before** the syncs, so a slow sync cut off by the host cannot block emails. Nothing is lost: delivery waits for 10 idle minutes anyway.
 
 ## Intent
 
@@ -79,7 +87,7 @@ Today GhostCart reads a seller's eBay account only when someone presses **Sync n
 
 ## Calls I made (for you to check)
 
-- The tick is 5 minutes, and the existing delivery tick moves to match. A ping every 5 minutes also stops a free Postgres host from pausing for inactivity, and costs one cheap query when nothing is due.
+- The tick is 5 minutes, and the existing delivery tick moves to match. (On Neon Free the ping is every 15 minutes; see Hosting decisions.)
 - "No sales" means no order line for that listing in the last 7 days, not never sold.
 - *Selling fast* is evaluated after every sync that read orders (so within about 15 minutes), not only after hourly full syncs.
 - The Selling page's "Last synced" keeps meaning "listings last read". No page change.
