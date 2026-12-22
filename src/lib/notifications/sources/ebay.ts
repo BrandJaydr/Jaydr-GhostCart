@@ -4,6 +4,7 @@
  * produced it.
  */
 
+import type { AttentionItem, AttentionRule } from '@/lib/ebay/attention';
 import { createNotice, type NoticeInput } from '../create';
 
 async function post(input: NoticeInput): Promise<void> {
@@ -93,5 +94,39 @@ export async function postSyncFailureNotice(tenantId: string, message: string): 
     body: message,
     link: '/selling',
     groupKey: 'ebay-sync-failed',
+  });
+}
+
+const listingsAre = (n: number) => (n === 1 ? '1 listing is' : `${n} listings are`);
+const short = (title: string) => (title.length > 60 ? `${title.slice(0, 59)}…` : title);
+
+const ATTENTION: Record<AttentionRule, { groupKey: string; title: (n: number) => string; body: (top: AttentionItem) => string }> = {
+  watched: {
+    groupKey: 'ebay-attention-watched',
+    title: (n) => `${listingsAre(n)} watched but not selling`,
+    body: (top) => `Most watched: ${short(top.title)} (${top.n} watchers).`,
+  },
+  selling_fast: {
+    groupKey: 'ebay-attention-selling-fast',
+    title: (n) => `${listingsAre(n)} selling fast, check supplier stock`,
+    body: (top) => `Fastest: ${short(top.title)} (${top.n} sold in 24 hours).`,
+  },
+};
+
+/** One notice for all the listings that newly meet a rule. `items` is sorted, highest first. */
+export async function postAttentionNotice(tenantId: string, rule: AttentionRule, items: AttentionItem[]): Promise<void> {
+  if (items.length === 0) return;
+  const { groupKey, title, body } = ATTENTION[rule];
+  await post({
+    tenantId,
+    type: 'attention',
+    severity: 'info',
+    source: 'ebay',
+    title: title(items.length),
+    body: body(items[0]),
+    link: '/selling',
+    groupKey,
+    count: items.length,
+    groupTitle: title,
   });
 }
