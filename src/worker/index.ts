@@ -24,7 +24,7 @@ import { randomUUID } from 'node:crypto';
 import { persistImport } from '../lib/import/persist.js';
 import { notify } from '../lib/alerts/index.js';
 import { processScheduledRefreshes } from './scheduler.js';
-import { runAllDeliveries } from '../lib/notifications/deliver.js';
+import { runTick } from '../lib/cron/tick.js';
 import { postSupplierChangeNotice } from '../lib/notifications/sources/aliexpress.js';
 import {
   ALIEXPRESS_TOKEN_REFRESH_INTERVAL_MS,
@@ -46,14 +46,11 @@ void processScheduledRefreshes().catch((err) => {
   console.error('[Worker] Initial scheduled refresh check failed:', (err as Error).message);
 });
 
-// Notification delivery: idle email digests, retention and the Connect-eBay nudge.
-// The same job is reachable at POST /api/notifications/deliver for hosts without a worker.
-const NOTIFICATION_INTERVAL_MS = 60_000;
-const notificationTimer = setInterval(() => {
-  void runAllDeliveries().catch((err) => {
-    console.error('[Worker] Notification delivery tick failed:', (err as Error).message);
-  });
-}, NOTIFICATION_INTERVAL_MS);
+// Notification delivery and due eBay syncs. The same job is reachable at
+// POST /api/cron/tick for hosts without a worker. runTick() logs its own failures.
+const TICK_INTERVAL_MS = 5 * 60_000;
+const tickTimer = setInterval(() => void runTick(), TICK_INTERVAL_MS);
+void runTick();
 
 // GC-303: rotate expiring AliExpress tokens on a dedicated tick. Failures are
 // alerted inside the processor (see aliexpress-token-refresh.ts); this catch is
@@ -579,7 +576,7 @@ process.on('SIGTERM', async () => {
   console.warn('[Worker] Shutting down...');
   clearInterval(schedulerTimer);
   clearInterval(tokenRefreshTimer);
-  clearInterval(notificationTimer);
+  clearInterval(tickTimer);
   await Promise.allSettled([importWorker.close(), refreshWorker.close(), listingWorker.close()]);
   process.exit(0);
 });

@@ -7,7 +7,7 @@ import { getToken } from 'next-auth/jwt';
  * - Public: sign-in/sign-up pages, NextAuth's own routes, account registration,
  *   the health check, the eBay webhook (which verifies its own signature) and
  *   the browser-alerts service worker (a static script the browser fetches itself) and
- *   the notification delivery job (called by a cron ping; it checks its own bearer token).
+ *   the background jobs (called by a cron ping; they check their own bearer token).
  * - Platform-wide controls (feature flags, beta users, global repricing pause)
  *   are limited to the emails in ADMIN_EMAILS.
  * - Everything else needs a session that carries a tenant. Unauthenticated
@@ -22,6 +22,7 @@ const PUBLIC_PATHS = [
   '/api/ebay/webhook',
   '/sw.js',
   '/api/notifications/deliver',
+  '/api/cron/tick',
 ];
 
 const ADMIN_PATHS = ['/api/admin', '/api/repricing/pause'];
