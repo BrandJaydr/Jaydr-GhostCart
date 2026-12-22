@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { apiError, apiSuccess } from '@/lib/api/response';
 import { hashPassword, MIN_PASSWORD_LENGTH } from '@/lib/auth/password';
+import { createNotice } from '@/lib/notifications/create';
 
 /**
  * POST /api/account/register
@@ -54,7 +55,27 @@ export async function POST(req: NextRequest) {
   try {
     const { db } = await import('@/lib/db/index');
     const hashed = await hashPassword(password);
-    await db.query('SELECT * FROM auth_register($1, $2, $3, $4)', [email, hashed, name, workspace]);
+    const created = await db.query<{ user_id: string; tenant_id: string }>(
+      'SELECT * FROM auth_register($1, $2, $3, $4)',
+      [email, hashed, name, workspace],
+    );
+    const row = created.rows?.[0];
+    if (row) {
+      // The welcome message is a nicety: it must never fail the sign-up.
+      try {
+        await createNotice({
+          tenantId: row.tenant_id,
+          userId: row.user_id,
+          type: 'system',
+          source: 'ghostcart',
+          title: 'Welcome to GhostCart',
+          body: 'Import your first product to see it here.',
+          link: '/import',
+        });
+      } catch (err) {
+        console.error('[api/account/register] welcome notice failed:', (err as Error).message);
+      }
+    }
     return apiSuccess({ email: email.toLowerCase() }, undefined, 201);
   } catch (err) {
     if ((err as { code?: string }).code === '23505') {
