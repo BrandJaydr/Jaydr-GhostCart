@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { apiError, apiSuccess } from '@/lib/api/response';
 import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 import { getAuthenticatedUserId } from '@/lib/auth/session-user';
+import { emailConfigured, sendTestEmail } from '@/lib/notifications/channels/email';
 import { pushConfigured, sendTestPush } from '@/lib/notifications/channels/push';
 
 const Body = z.object({ channel: z.enum(['browser', 'email', 'whatsapp']) });
@@ -12,9 +13,10 @@ interface Tester {
   send: (tenantId: string, userId: string) => Promise<boolean>;
 }
 
-/** One entry per channel; email and WhatsApp join when their tasks land. */
+/** One entry per channel; WhatsApp joins when its task lands. */
 const TESTERS: Partial<Record<z.infer<typeof Body>['channel'], Tester>> = {
   browser: { configured: () => pushConfigured(), send: (t, u) => sendTestPush(t, u) },
+  email: { configured: () => emailConfigured(), send: (t, u) => sendTestEmail(t, u) },
 };
 
 /** POST /api/notifications/test — send a test through one channel to the caller only. */

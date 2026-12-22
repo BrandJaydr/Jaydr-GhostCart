@@ -12,7 +12,13 @@ import {
   pushPermission,
 } from '@/lib/notifications/push-client';
 import type { Prefs } from '@/lib/notifications/prompt';
-import { NOTICE_TYPES, canDisableInApp, channelOn, type Channel, type NoticeType } from '@/lib/notifications/types';
+import {
+  NOTICE_TYPES,
+  canDisableInApp,
+  channelOn,
+  type Channel,
+  type NoticeType,
+} from '@/lib/notifications/types';
 
 interface Available {
   browser: boolean;
@@ -77,7 +83,7 @@ export function NotificationSettings() {
     }
   };
 
-  const sendTest = async (channel: 'browser') => {
+  const sendTest = async (channel: 'browser' | 'email') => {
     setBusy(true);
     try {
       const res = await fetch('/api/notifications/test', {
@@ -87,8 +93,18 @@ export function NotificationSettings() {
       });
       const body = (await res.json()) as { data?: { sent: boolean }; error?: string };
       if (!res.ok) toast.error(body.error ?? 'Couldn’t send the test');
-      else if (body.data?.sent) toast.success('Test sent', 'It should reach this device in a few seconds.');
-      else toast.error('Nothing to send to', 'Turn on browser alerts on a device first.');
+      else if (body.data?.sent) {
+        toast.success(
+          'Test sent',
+          channel === 'email'
+            ? 'Check your inbox in a minute.'
+            : 'It should reach this device in a few seconds.',
+        );
+      } else if (channel === 'email') {
+        toast.error('The test email didn’t go out', 'Check the mail server settings.');
+      } else {
+        toast.error('Nothing to send to', 'Turn on browser alerts on a device first.');
+      }
     } finally {
       setBusy(false);
     }
@@ -102,7 +118,11 @@ export function NotificationSettings() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(patch),
       });
-      const body = (await res.json()) as { data?: { prefs: Prefs }; error?: string; details?: Record<string, string[]> };
+      const body = (await res.json()) as {
+        data?: { prefs: Prefs };
+        error?: string;
+        details?: Record<string, string[]>;
+      };
       if (!res.ok || !body.data) {
         const detail = body.details ? Object.values(body.details).flat()[0] : undefined;
         toast.error(body.error ?? 'Couldn’t save', detail);
@@ -138,7 +158,10 @@ export function NotificationSettings() {
 
   const toggle = (type: NoticeType, channel: Channel, value: boolean) =>
     optimistic(
-      (p) => ({ ...p, channels: { ...p.channels, [type]: { ...p.channels[type], [channel]: value } } }),
+      (p) => ({
+        ...p,
+        channels: { ...p.channels, [type]: { ...p.channels[type], [channel]: value } },
+      }),
       { channels: { [type]: { [channel]: value } } },
     );
 
@@ -151,14 +174,16 @@ export function NotificationSettings() {
         <div>
           <h2 className="text-base font-semibold">Notifications</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Everything lands in your inbox in GhostCart. Choose what else should reach you when you’re away.
+            Everything lands in your inbox in GhostCart. Choose what else should reach you when
+            you’re away.
           </p>
         </div>
       </header>
 
       {outside.length === 0 && (
         <p className="rounded-xl bg-island-muted px-4 py-3 text-sm text-muted-foreground">
-          Email, browser and WhatsApp alerts aren’t set up on this server yet. Your inbox in GhostCart works as normal.
+          Email, browser and WhatsApp alerts aren’t set up on this server yet. Your inbox in
+          GhostCart works as normal.
         </p>
       )}
 
@@ -167,28 +192,39 @@ export function NotificationSettings() {
           <div>
             <p className="text-sm font-medium">Browser alerts</p>
             <p className="text-xs text-muted-foreground">
-              A pop-up on this device when something arrives while you’re away. Only the headline is sent.
+              A pop-up on this device when something arrives while you’re away. Only the headline is
+              sent.
             </p>
           </div>
           {permission === 'unsupported' && (
             <p className="rounded-lg bg-island-muted px-3 py-2 text-xs text-muted-foreground">
-              This browser can’t show alerts. On iPhone, add GhostCart to your Home Screen first, then open it from
-              there.
+              This browser can’t show alerts. On iPhone, add GhostCart to your Home Screen first,
+              then open it from there.
             </p>
           )}
           {permission === 'denied' && (
             <p className="rounded-lg bg-island-muted px-3 py-2 text-xs text-muted-foreground">
-              Alerts are blocked for GhostCart in this browser. Allow notifications for this site in your browser’s
-              settings, then come back.
+              Alerts are blocked for GhostCart in this browser. Allow notifications for this site in
+              your browser’s settings, then come back.
             </p>
           )}
           {permission !== 'unsupported' && permission !== 'denied' && (
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={browserOn ? 'btn-secondary' : 'btn-primary'} disabled={busy} onClick={() => void toggleBrowser()}>
+              <button
+                type="button"
+                className={browserOn ? 'btn-secondary' : 'btn-primary'}
+                disabled={busy}
+                onClick={() => void toggleBrowser()}
+              >
                 {browserOn ? 'Turn off on this device' : 'Turn on for this device'}
               </button>
               {browserOn && (
-                <button type="button" className="btn-ghost" disabled={busy} onClick={() => void sendTest('browser')}>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  disabled={busy}
+                  onClick={() => void sendTest('browser')}
+                >
                   Send a test
                 </button>
               )}
@@ -205,15 +241,29 @@ export function NotificationSettings() {
               One email at most per hour, with a short list of what’s waiting. Never message text.
             </p>
           </div>
-          <label className="flex min-h-[44px] items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={prefs.emailEnabled}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              className="btn-ghost"
               disabled={busy}
-              onChange={(e) => void optimistic((p) => ({ ...p, emailEnabled: e.target.checked }), { emailEnabled: e.target.checked })}
-            />
-            {prefs.emailEnabled ? 'On' : 'Off'}
-          </label>
+              onClick={() => void sendTest('email')}
+            >
+              Send a test
+            </button>
+            <label className="flex min-h-[44px] items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={prefs.emailEnabled}
+                disabled={busy}
+                onChange={(e) =>
+                  void optimistic((p) => ({ ...p, emailEnabled: e.target.checked }), {
+                    emailEnabled: e.target.checked,
+                  })
+                }
+              />
+              {prefs.emailEnabled ? 'On' : 'Off'}
+            </label>
+          </div>
         </div>
       )}
 
@@ -222,7 +272,8 @@ export function NotificationSettings() {
           <div>
             <p className="text-sm font-medium">WhatsApp alerts</p>
             <p className="text-xs text-muted-foreground">
-              A short message when something important is waiting and you’re away. Off unless you turn it on.
+              A short message when something important is waiting and you’re away. Off unless you
+              turn it on.
             </p>
           </div>
           <label className="block text-sm">
@@ -239,12 +290,25 @@ export function NotificationSettings() {
           </label>
           {!prefs.whatsappEnabled && (
             <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-              <span>I agree to receive GhostCart alerts on WhatsApp. Messages may be charged to this workspace.</span>
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span>
+                I agree to receive GhostCart alerts on WhatsApp. Messages may be charged to this
+                workspace.
+              </span>
             </label>
           )}
           {prefs.whatsappEnabled ? (
-            <button type="button" className="btn-secondary" disabled={busy} onClick={() => void save({ whatsappEnabled: false }, 'WhatsApp alerts turned off')}>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={busy}
+              onClick={() => void save({ whatsappEnabled: false }, 'WhatsApp alerts turned off')}
+            >
               Turn off WhatsApp alerts
             </button>
           ) : (

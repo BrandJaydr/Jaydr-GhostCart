@@ -26,6 +26,12 @@ vi.mock('@/lib/notifications/channels/push', async () => ({
   sendTestPush: (...a: unknown[]) => sendTestPush(...a),
 }));
 
+const sendTestEmail = vi.fn();
+vi.mock('@/lib/notifications/channels/email', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('@/lib/notifications/channels/email')),
+  sendTestEmail: (...a: unknown[]) => sendTestEmail(...a),
+}));
+
 const push = await import('@/app/api/notifications/push/route');
 const test = await import('@/app/api/notifications/test/route');
 const tenantAuth = await import('@/lib/auth/tenant');
@@ -40,6 +46,9 @@ beforeEach(() => {
   failWith = null;
   deleted = 1;
   sendTestPush.mockReset().mockResolvedValue(true);
+  sendTestEmail.mockReset().mockResolvedValue(true);
+  delete process.env.SMTP_HOST;
+  delete process.env.EMAIL_FROM;
   vi.mocked(tenantAuth.getAuthenticatedTenantId).mockResolvedValue(TENANT);
   delete process.env.WEB_PUSH_PUBLIC_KEY;
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -109,6 +118,27 @@ describe('POST /api/notifications/test', () => {
     const res = await test.POST(req('test', 'POST', { channel: 'browser' }));
     expect(res.status).toBe(400);
     expect(sendTestPush).not.toHaveBeenCalled();
+  });
+
+  it('sends an email test to the account address when SMTP is set up', async () => {
+    process.env.SMTP_HOST = 'smtp.example.test';
+    process.env.EMAIL_FROM = 'x@example.test';
+    const res = await test.POST(req('test', 'POST', { channel: 'email' }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toEqual({ sent: true });
+    expect(sendTestEmail).toHaveBeenCalledWith(TENANT, USER);
+  });
+
+  it('reports sent:false when the mail server refuses the test', async () => {
+    process.env.SMTP_HOST = 'smtp.example.test';
+    process.env.EMAIL_FROM = 'x@example.test';
+    sendTestEmail.mockResolvedValue(false);
+    expect((await (await test.POST(req('test', 'POST', { channel: 'email' }))).json()).data).toEqual({ sent: false });
+  });
+
+  it('refuses an email test when SMTP is not set up', async () => {
+    expect((await test.POST(req('test', 'POST', { channel: 'email' }))).status).toBe(400);
+    expect(sendTestEmail).not.toHaveBeenCalled();
   });
 
   it('refuses an unknown channel', async () => {
