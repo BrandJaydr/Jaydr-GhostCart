@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/layout/ToastProvider';
 import { arrivalToast, latestMark, newArrivals } from '@/lib/notifications/poll';
+import { shouldShowPrompt, type Prefs } from '@/lib/notifications/prompt';
 import type { Notice } from '@/lib/notifications/types';
 
 /** How often the open, visible tab checks for new notices. */
@@ -20,6 +21,29 @@ interface NotificationsContextType {
   undismiss: (id: string) => Promise<void>;
 }
 
+interface PrefsInfo {
+  prefs: Prefs;
+  available: { browser: boolean; email: boolean; whatsapp: boolean };
+}
+
+const PROMPT_SESSION_KEY = 'gc-notify-prompt-shown';
+
+function promptShownThisSession(): boolean {
+  try {
+    return sessionStorage.getItem(PROMPT_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markPromptShown(): void {
+  try {
+    sessionStorage.setItem(PROMPT_SESSION_KEY, '1');
+  } catch {
+    // Storage blocked: the prompt may show once more on the next page load, which is harmless.
+  }
+}
+
 const NotificationsContext = createContext<NotificationsContextType | undefined>(undefined);
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
@@ -30,10 +54,49 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const seenMark = useRef<string | null>(null);
   const firstPoll = useRef(true);
   // The poll closure outlives renders; keep the latest toast/router reachable.
+  const prefsInfo = useRef<PrefsInfo | null>(null);
   const toastRef = useRef(toast);
   toastRef.current = toast;
   const routerRef = useRef(router);
   routerRef.current = router;
+
+  const savePromptChoice = useCallback((patch: Record<string, unknown>) => {
+    void fetch('/api/notifications/prefs', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(patch),
+    })
+      .then(async (res) => {
+        const body = (await res.json()) as { data?: { prefs: Prefs } };
+        if (res.ok && body.data && prefsInfo.current) prefsInfo.current.prefs = body.data.prefs;
+      })
+      .catch(() => undefined);
+  }, []);
+
+  /** After a notice arrives: once per session, offer to reach the user outside GhostCart. */
+  const maybePrompt = useCallback(() => {
+    const info = prefsInfo.current;
+    if (!info) return;
+    const available = { browser: false, email: info.available.email };
+    if (!shouldShowPrompt(info.prefs, new Date(), promptShownThisSession(), available)) return;
+    markPromptShown();
+    const actions: { label: string; onClick: () => void }[] = [];
+    if (available.email) {
+      actions.push({
+        label: 'Email me when I’m away',
+        onClick: () => savePromptChoice({ emailEnabled: true, promptAction: 'accepted' }),
+      });
+    }
+    actions.push({ label: 'Not now', onClick: () => savePromptChoice({ promptAction: 'notnow' }) });
+    toastRef.current.addToast({
+      type: 'info',
+      title: 'Get these outside GhostCart too?',
+      description: 'We can reach you when something’s waiting and you’re not here. You can change this in Settings.',
+      duration: 60_000,
+      actions,
+      onClose: () => savePromptChoice({ promptAction: 'notnow' }),
+    });
+  }, [savePromptChoice]);
 
   const refresh = useCallback(async () => {
     try {
@@ -69,6 +132,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
               },
             ],
           });
+          maybePrompt();
         }
       }
       setItems(next);
@@ -76,6 +140,19 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     } catch {
       // Offline or the server is restarting: the next check will try again.
     }
+  }, [maybePrompt]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/notifications/prefs', { cache: 'no-store' })
+      .then(async (res) => {
+        const body = (await res.json()) as { data?: PrefsInfo };
+        if (!cancelled && res.ok && body.data) prefsInfo.current = body.data;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {

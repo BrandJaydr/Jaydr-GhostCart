@@ -14,6 +14,8 @@ export interface ToastMessage {
   duration?: number;
   /** Buttons under the description. Clicking one runs it and closes the toast. */
   actions?: { label: string; onClick: () => void }[];
+  /** Called when the person closes the toast with its X (not on timeout or an action). */
+  onClose?: () => void;
   /** Set while the exit animation plays, just before the toast is removed. */
   leaving?: boolean;
 }
@@ -116,7 +118,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               )}
             </div>
             <button
-              onClick={() => removeToast(toast.id)}
+              onClick={() => {
+                toast.onClose?.();
+                removeToast(toast.id);
+              }}
               type="button"
               // 44 px hit area; the negative margin keeps the visible layout unchanged.
               className="-m-3.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-island-muted hover:text-foreground"
