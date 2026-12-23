@@ -6,6 +6,7 @@ What changed, in plain terms, newest first. Created 2026-12-12 and backfilled fr
 
 - `ci.yml` had a step with nothing in it, so GitHub rejected the whole file and no checks ran.
 - Behind that: the restore test could not run (scripts not executable, and the backup checksum recorded a path that did not resolve), and two database tests inserted rows the schema rejects. All fixed.
+- The restore job now runs on Ubuntu 24.04, whose Postgres tools match the version 16 server; newer tools write dumps it can't load.
 
 ## 2026-12-22 — Notification center (branch `claude/island-ui-pages`, not yet merged)
 
