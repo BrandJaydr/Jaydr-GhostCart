@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-23 — Sweep #216: workflow filters point at master on blocked PR #186/#187 stack; ERR-079/093 still open on master
+
+Island lane pushed one commit Dec 23 4:22 PM ET (3705d663, PR #186 head, 39 commits/209 files; merged into PR #187 head 4147b2ce, own diff still 34 files): ci.yml and security.yml branch filters main -> master, TruffleHog base/head dropped. Lead verified both workflow files against master and read live check runs (PR #186 green except Dependency Audit failure, cause unread; PR #187 green). Fix is sound on-branch and answers the master half of ERR-079 there, but team/* is still uncovered, the stack stays BLOCKED (no slice 1 in base, ERR-087/088, freeze/ERR-091/092, no board claim), and master CI remains invalid, so ERR-079/ERR-093 stay open on master. Owner options unchanged: reconcile the stack, park/close it, or cherry-pick only the workflow fixes to master. Master 049725a1, PRs #181/#185, team branches, 12 issues unchanged; designations unchanged. No checkbox flips.
+
 ### 2026-12-23 — Sweep #215: CI fix lands on blocked PR #186/#187 stack; master CI still invalid (ERR-093 open)
 
 Island lane pushed 5 CI-fix commits Dec 23 11:20-11:36 AM ET (PR #186 head ece4bc71, 38 commits/208 files; merged into PR #187 head 7a52a0d8, 11 commits): empty `ci.yml` step deleted, restore-test pinned to ubuntu-24.04 (Postgres 16 tools), backup/restore checksum path fixed, script exec bits restored, stale DB test data fixed. Lead verified the diffs; author reports CI green on GitHub for both PRs (not re-run). Fix is sound on-branch but the stack stays BLOCKED (no slice 1 in base, ERR-087/088, freeze/ERR-091/092, no board claim), so master CI remains invalid and ERR-093 stays open; ERR-079 branch filters still miss master/team. Owner options: reconcile the stack, park/close it, or cherry-pick only the CI fix to master. Master aa89edee, PRs #181/#185, team branches, 12 issues unchanged; designations unchanged. No checkbox flips.
