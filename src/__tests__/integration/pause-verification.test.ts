@@ -149,10 +149,13 @@ describe.skipIf(!process.env.DATABASE_URL)('Pause Verification Tests', () => {
 
   describe('Pause Audit Trail', () => {
     it('should record pause actions in audit trail', async () => {
+      // paused_by must be a real user; the seeded one has a generated id.
+      const userId = (await db.query('SELECT id FROM users LIMIT 1')).rows[0].id;
+
       // Set pause
       await db.query(
         'SELECT repricing.set_pause(NULL, true, $1, $2)',
-        ['Audit trail test', '00000000-0000-0000-0000-000000000001'],
+        ['Audit trail test', userId],
       );
 
       // Check pause record
@@ -163,7 +166,7 @@ describe.skipIf(!process.env.DATABASE_URL)('Pause Verification Tests', () => {
       expect(pauseResult.rowCount).toBeGreaterThan(0);
       expect(pauseResult.rows[0].paused).toBe(true);
       expect(pauseResult.rows[0].reason).toBe('Audit trail test');
-      expect(pauseResult.rows[0].paused_by).toBe('00000000-0000-0000-0000-000000000001');
+      expect(pauseResult.rows[0].paused_by).toBe(userId);
     });
 
     it('should track pause history over time', async () => {
@@ -211,11 +214,16 @@ describe.skipIf(!process.env.DATABASE_URL)('Pause Verification Tests', () => {
       const listingId = '00000000-0000-0000-0000-000000000020';
       const productId = '00000000-0000-0000-0000-000000000030';
 
-      // Create a listing ready for submission
+      // Create a product and a listing ready for submission
+      await db.query('DELETE FROM products WHERE id = $1', [productId]); // cascades to the listing
+      await db.query(
+        `INSERT INTO products (id, tenant_id, title, source_url) VALUES ($1, $2, 'Pause test', 'https://example.com')`,
+        [productId, '00000000-0000-0000-0000-000000000001'],
+      );
       await db.query(
         `INSERT INTO listings
-         (id, tenant_id, product_id, state, list_price_cents, created_at, updated_at)
-         VALUES ($1, $2, $3, 'ready_for_review', 10000, now(), now())`,
+         (id, tenant_id, product_id, marketplace, state, list_price_cents, created_at, updated_at)
+         VALUES ($1, $2, $3, 'ebay', 'ready_for_review', 10000, now(), now())`,
         [listingId, '00000000-0000-0000-0000-000000000001', productId],
       );
 
@@ -232,6 +240,8 @@ describe.skipIf(!process.env.DATABASE_URL)('Pause Verification Tests', () => {
       );
 
       expect(listingResult.rows[0].state).toBe('ready_for_review');
+
+      await db.query('DELETE FROM products WHERE id = $1', [productId]);
     });
   });
 });

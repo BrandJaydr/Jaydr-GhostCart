@@ -34,7 +34,7 @@ fi
 CHECKSUM_FILE="${BACKUP_FILE}.sha256"
 if [ -f "$CHECKSUM_FILE" ]; then
   echo "Verifying backup checksum..."
-  sha256sum -c "$CHECKSUM_FILE"
+  (cd "$(dirname "$BACKUP_FILE")" && sha256sum -c "$(basename "$CHECKSUM_FILE")")
   if [ $? -ne 0 ]; then
     echo "Error: Checksum verification failed!"
     exit 1
