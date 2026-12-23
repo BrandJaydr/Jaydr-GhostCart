@@ -217,7 +217,7 @@ describe.skipIf(!process.env.DATABASE_URL)('Pause Verification Tests', () => {
       // Create a product and a listing ready for submission
       await db.query('DELETE FROM products WHERE id = $1', [productId]); // cascades to the listing
       await db.query(
-        `INSERT INTO products (id, tenant_id, title, source_url) VALUES ($1, $2, 'Pause test', 'https://example.com')`,
+        `INSERT INTO products (id, tenant_id, title, supplier_price_cents, source_url) VALUES ($1, $2, 'Pause test', 5000, 'https://example.com')`,
         [productId, '00000000-0000-0000-0000-000000000001'],
       );
       await db.query(
