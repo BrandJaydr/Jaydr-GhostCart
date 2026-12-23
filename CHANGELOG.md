@@ -2,6 +2,11 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+## 2026-12-23 — CI runs again (branch `claude/island-ui-pages`, not yet merged)
+
+- `ci.yml` had a step with nothing in it, so GitHub rejected the whole file and no checks ran.
+- Behind that: the restore test could not run (scripts not executable, and the backup checksum recorded a path that did not resolve), and two database tests inserted rows the schema rejects. All fixed.
+
 ## 2026-12-22 — Scheduled eBay syncs and "Needs attention" (branch `claude/ebay-scheduled-sync`, not yet merged)
 
 GhostCart now keeps your eBay data fresh on its own. **Sync now** still works and still does everything at once.

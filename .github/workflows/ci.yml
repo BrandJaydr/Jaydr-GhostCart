@@ -49,7 +49,6 @@ jobs:
         run: npm run lint
       - name: Typecheck
         run: npx tsc --noEmit
-      - name: Apply migrations
       - name: Migrate test database
         env:
           DATABASE_URL: postgresql://postgres:ghostcart_dev@localhost:5432/ghostcart
