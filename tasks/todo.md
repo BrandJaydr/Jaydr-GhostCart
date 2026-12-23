@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-23 — Sweep #215: CI fix lands on blocked PR #186/#187 stack; master CI still invalid (ERR-093 open)
+
+Island lane pushed 5 CI-fix commits Dec 23 11:20-11:36 AM ET (PR #186 head ece4bc71, 38 commits/208 files; merged into PR #187 head 7a52a0d8, 11 commits): empty `ci.yml` step deleted, restore-test pinned to ubuntu-24.04 (Postgres 16 tools), backup/restore checksum path fixed, script exec bits restored, stale DB test data fixed. Lead verified the diffs; author reports CI green on GitHub for both PRs (not re-run). Fix is sound on-branch but the stack stays BLOCKED (no slice 1 in base, ERR-087/088, freeze/ERR-091/092, no board claim), so master CI remains invalid and ERR-093 stays open; ERR-079 branch filters still miss master/team. Owner options: reconcile the stack, park/close it, or cherry-pick only the CI fix to master. Master aa89edee, PRs #181/#185, team branches, 12 issues unchanged; designations unchanged. No checkbox flips.
+
 ### 2026-12-23 — Sweep #214: PR #187 (scheduled eBay syncs) BLOCKED, stacked on #186 (ERR-092); CI invalid on master (ERR-093)
 
 PR #187 opened Dec 22 7:35 PM ET (`claude/ebay-scheduled-sync` 8e37138b on `claude/island-ui-pages` 7bd98bb4, 9 commits, 34 files, +1,479/-80): scheduled eBay sync clocks + claim/backoff, `/api/cron/tick` + pingers, "Needs attention" notices, migration 0030. Lead review BLOCKED, do not merge: inherits all PR #186 blockers (no slice 1 in base, ERR-087/088, Dec 20 freeze/ERR-091), builds the poller ahead of the slice 1 live gate, migration 0030 assumes island-only schema, no board [CLAIM]/[DONE] (ERR-092). Author gates (744 unit / 22 e2e) not re-run; CI did not run and master `ci.yml` line 52 verified invalid (step with no run/uses, ERR-093). Master ad057a01, PRs #181/#185/#186, team branches, 12 issues all unchanged; designations unchanged; live gate still owed. No checkbox flips.
