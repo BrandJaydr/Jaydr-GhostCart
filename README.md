@@ -203,11 +203,11 @@ works, but only sends notifications.
 GhostCart utilizes GitHub Actions for continuous integration, regression testing, and security scanning:
 
 1. **Continuous Integration ([`ci.yml`](.github/workflows/ci.yml))**
-   - **Triggers:** Push to `main`/`Curser-Branch`, Pull Requests.
+   - **Triggers:** Push to `master`/`Curser-Branch`, Pull Requests.
    - **Checks:** ESLint lint checks, TypeScript typechecking (`tsc`), Production build compilation, Vitest unit tests, and Database migrations + non-interactive database restore smoke checks (`db:restore:test`) against a live Postgres test service.
 
 2. **Security Scan ([`security.yml`](.github/workflows/security.yml))**
-   - **Triggers:** Push to `main`/`Curser-Branch`, Pull Requests, and weekly cron schedules (Sunday at 00:00 UTC).
+   - **Triggers:** Push to `master`/`Curser-Branch`, Pull Requests, and weekly cron schedules (Sunday at 00:00 UTC).
    - **Checks:**
      - **Secret Leak Detection:** Scans full commit history using `TruffleHog` to catch exposed API keys, db passwords, and credentials.
      - **Dependency Vulnerabilities:** Runs `npm audit` and blocks pull requests if dependencies contain `high` or `critical` severity CVEs.

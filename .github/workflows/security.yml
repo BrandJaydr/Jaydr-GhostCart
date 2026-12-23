@@ -2,9 +2,9 @@ name: Security Scan
 
 on:
   push:
-    branches: [ main, Curser-Branch ]
+    branches: [ master, Curser-Branch ]
   pull_request:
-    branches: [ main ]
+    branches: [ master ]
   schedule:
     # Run weekly on Sundays at 00:00 UTC
     - cron: '0 0 * * 0'
@@ -27,9 +27,9 @@ jobs:
       - name: TruffleHog OSS
         uses: trufflesecurity/trufflehog@main
         with:
+          # No base/head: the action picks the new commits on a push or pull request and
+          # the whole history on a schedule. Naming the default branch fails on pushes to it.
           path: ./
-          base: ${{ github.event.repository.default_branch }}
-          head: HEAD
           extra_args: --debug --only-verified
 
   dependency-audit:

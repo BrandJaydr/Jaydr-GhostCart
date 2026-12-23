@@ -7,6 +7,7 @@ What changed, in plain terms, newest first. Created 2026-12-12 and backfilled fr
 - `ci.yml` had a step with nothing in it, so GitHub rejected the whole file and no checks ran.
 - Behind that: the restore test could not run (scripts not executable, and the backup checksum recorded a path that did not resolve), and two database tests inserted rows the schema rejects. All fixed.
 - The restore job now runs on Ubuntu 24.04, whose Postgres tools match the version 16 server; newer tools write dumps it can't load.
+- Both workflows named a `main` branch that doesn't exist. They now run for `master`, so the security scan (secrets, dependency audit, CodeQL) runs on pushes and pull requests to it.
 
 ## 2026-12-22 — Scheduled eBay syncs and "Needs attention" (branch `claude/ebay-scheduled-sync`, not yet merged)
 

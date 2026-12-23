@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ Curser-Branch, main ]
+    branches: [ Curser-Branch, master ]
   pull_request:
   schedule:
     # Daily 03:17 UTC — keep the Stage 4 restore-test gate green
