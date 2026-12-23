@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-23 — Sweep #214: PR #187 (scheduled eBay syncs) BLOCKED, stacked on #186 (ERR-092); CI invalid on master (ERR-093)
+
+PR #187 opened Dec 22 7:35 PM ET (`claude/ebay-scheduled-sync` 8e37138b on `claude/island-ui-pages` 7bd98bb4, 9 commits, 34 files, +1,479/-80): scheduled eBay sync clocks + claim/backoff, `/api/cron/tick` + pingers, "Needs attention" notices, migration 0030. Lead review BLOCKED, do not merge: inherits all PR #186 blockers (no slice 1 in base, ERR-087/088, Dec 20 freeze/ERR-091), builds the poller ahead of the slice 1 live gate, migration 0030 assumes island-only schema, no board [CLAIM]/[DONE] (ERR-092). Author gates (744 unit / 22 e2e) not re-run; CI did not run and master `ci.yml` line 52 verified invalid (step with no run/uses, ERR-093). Master ad057a01, PRs #181/#185/#186, team branches, 12 issues all unchanged; designations unchanged; live gate still owed. No checkbox flips.
+
 ### 2026-12-22 — Sweep #213: PR #186 (island UI + eBay sync + notification center) BLOCKED, do not merge (ERR-091)
 
 PR #186 opened 1:01 AM ET (`claude/island-ui-pages` 7bd98bb4 into master, 33 commits, 199 files) after 18 post-ice commits, with no board [CLAIM]/[DONE]. Lead review BLOCKED: merge-base 94e8f01a lacks GC-206 slice 1; island migration 0026 `ebay_orders` competes with protected slice 1 migration 0018 on team/builders (ERR-088, different shape, both IF NOT EXISTS); island 0018-0029 collide at 0018 (ERR-087); Dec 20 freeze/denial stands (ERR-091 logged for the post-ice continuation + direct-to-master PR). Author gates (695 tests etc.) not re-run — verdict blocked regardless; reproduce after reconciliation. Master e4994726 unchanged; PRs #181/#185 unchanged; 12 issues unchanged; live gate still owed. No checkbox flips.
