@@ -64,7 +64,9 @@ jobs:
 
   restore-test:
     name: Restore test (Stage 4 gate)
-    runs-on: ubuntu-latest
+    # Pinned: this job dumps and restores with the runner's own Postgres tools, which
+    # must not be newer than the postgres:16 server below. ubuntu-24.04 ships version 16.
+    runs-on: ubuntu-24.04
     needs: checks
     services:
       postgres:
