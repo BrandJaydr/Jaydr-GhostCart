@@ -2,6 +2,8 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
+See the [project status map](Docs/PROJECT-STATUS.md) for implemented capabilities, active work, and remaining verification.
+
 ## 2026-12-12 — Straighten-up (owner direction)
 
 - Verified the four Pass 1 issues sweep #181 called fixed: #158 and #162 confirmed fixed on master and closed; #160 and #161 found only partly fixed, corrected on the issues and parked with exact remainders (ERR-080).
