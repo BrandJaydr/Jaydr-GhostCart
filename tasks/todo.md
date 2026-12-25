@@ -7,6 +7,10 @@
 
 ## Changelog
 
+### 2026-12-24 — Sweep #219: Next.js 14.2.35 security upgrade on blocked PR #186/#187 stack; master still on 14.2.5 (ERR-094)
+
+Island lane pushed e559b09b Dec 24 6:20 PM ET (PR #186 head, merged into PR #187 head 6bd64d69): next + eslint-config-next 14.2.5 -> 14.2.35, closing a middleware sign-in bypass (x-middleware-subrequest header skipping the sign-in check, admin routes included, per PR body). Lead verified package.json on both branches: fix present on island, master bbe7ed64 still pins 14.2.5, so ERR-094 logged OPEN on master. Stack stays BLOCKED (no slice 1 in base, ERR-087/088, freeze/ERR-091/092, no board claim); dependency audit still fails per author. Owner options: cherry-pick just the version bump (plus workflow fixes ERR-079/093) to master, reconcile the stack, or park/close it. PRs #181/#185, team branches unchanged; designations unchanged. No checkbox flips.
+
 ### 2026-12-23 — Sweep #216: workflow filters point at master on blocked PR #186/#187 stack; ERR-079/093 still open on master
 
 Island lane pushed one commit Dec 23 4:22 PM ET (3705d663, PR #186 head, 39 commits/209 files; merged into PR #187 head 4147b2ce, own diff still 34 files): ci.yml and security.yml branch filters main -> master, TruffleHog base/head dropped. Lead verified both workflow files against master and read live check runs (PR #186 green except Dependency Audit failure, cause unread; PR #187 green). Fix is sound on-branch and answers the master half of ERR-079 there, but team/* is still uncovered, the stack stays BLOCKED (no slice 1 in base, ERR-087/088, freeze/ERR-091/092, no board claim), and master CI remains invalid, so ERR-079/ERR-093 stay open on master. Owner options unchanged: reconcile the stack, park/close it, or cherry-pick only the workflow fixes to master. Master 049725a1, PRs #181/#185, team branches, 12 issues unchanged; designations unchanged. No checkbox flips.
