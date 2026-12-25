@@ -1,11 +1,17 @@
 # TODO List - Jaydr GhostCart
 
+> **Current state and next steps are in [Docs/PROJECT_STATUS.md](../Docs/PROJECT_STATUS.md)** (2026-12-25). The stage lists below are kept as history. A ticked box means code was written, not that a person can use it. Known wrong ticks: publishing straight to eBay (ERR-095), the invited beta with feature flags (ERR-096), and the eBay webhook check (ERR-027).
+
 > **Source of truth for delivery sequencing:** [Production Blueprint and Delivery Guide](../Docs/Production%20Blueprint%20and%20Delivery%20Guide.md)  
 > **Thin vertical slice (first release):** A signed-in merchant imports an approved supplier product, reviews normalized data and pricing, generates an editable listing draft, and exports or submits that draft through **one** approved marketplace path.
 
 ---
 
 ## Changelog
+
+### 2026-12-25 — PR #186 merged by the owner; documents brought up to date
+
+Master now has the island UI, real accounts, eBay account sync, notifications, working CI and Next.js 14.2.35. PR #187 (scheduled syncs) is open. README, wiki, deploy guide and plans rewritten against the code; `Docs/PROJECT_STATUS.md` added; ERR-095 and ERR-096 logged. Open for the owner: the two `ebay_orders` versions (ERR-088) and the freeze.
 
 ### 2026-12-24 — Sweep #219: Next.js 14.2.35 security upgrade on blocked PR #186/#187 stack; master still on 14.2.5 (ERR-094)
 
@@ -828,7 +834,7 @@ LANE-3 (Minion 1) §6 standing test/fixture integrity & docs hygiene pass (PR #4
 - [ ] Introduce event publication and additional workers when tested workload requires them
 - [ ] Add order-management features as review-first workflows (no automated purchasing until controls mature)
 - [ ] Establish analytics model using replicated/aggregated operational data (not transactional DB reporting queries)
-- [ ] **Security gate before Stage 5 expansion:** add a shared server-side API auth/RBAC guard; replace every `DEV_TENANT_ID` route fallback with the authenticated session tenant; reject production startup when dev credentials or placeholder `NEXTAUTH_SECRET` are configured
+- [ ] *(Mostly done in PR #186: sign-in check on every route, workspace from the session, admin list.)* **Security gate before Stage 5 expansion:** add a shared server-side API auth/RBAC guard; replace every `DEV_TENANT_ID` route fallback with the authenticated session tenant; reject production startup when dev credentials or placeholder `NEXTAUTH_SECRET` are configured
 - [ ] **Tenant-isolation certification:** run cross-tenant API tests using the least-privilege `ghostcart_app` role and verify every tenant-scoped query executes inside `withTenant()`/RLS context
 - [ ] **Deployment decision and productionization gate (ERR-020):** record an ADR confirming standalone Dockerized Next.js (not WordPress) as the application host; select a container-capable host; add a production Dockerfile and deployment configuration with separate web and BullMQ worker processes, production health checks, secure secrets, backups/restore, and rollback instructions
 
@@ -938,10 +944,10 @@ Do not start these until Stages 0–3 are complete and pilot evidence supports e
 
 **Locked so far:**
 - ✅ Styling base: **Tailwind CSS** (approved)
-- 🟡 Component library — **OPEN**: shadcn/ui (Radix) vs **Lightswind UI** vs **MeetUI**
+- ✅ *(Settled: HeroUI 2.8 with GhostCart's own island styles.)* Component library — was **OPEN**: shadcn/ui (Radix) vs **Lightswind UI** vs **MeetUI**
 - 🟡 Deployment model: Dockerized standalone Next.js mod-monolith
      (app + PostgreSQL + Redis + worker) — **NOT** WordPress / not a plugin (non-goal)
-- 🟡 Host — **OPEN**: VPS (DigitalOcean) / Fly.io / Railway / Render (or TBD)
+- ✅ *(Settled 2026-12-22: Hostinger Cloud Node.js app, Neon Postgres, no worker.)* Host — was **OPEN**: VPS (DigitalOcean) / Fly.io / Railway / Render (or TBD)
 - 🟡 Animation: CSS-first; anime.js deferred until concrete needs
 
 **Logic / why (decision trail):**

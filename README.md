@@ -1,147 +1,111 @@
-# Jaydr GhostCart 🛒⚡
+# Jaydr GhostCart
 
-**Enterprise Reseller & Dropshipping Automation Platform**
+GhostCart helps a reseller get supplier products onto eBay and keep track of what sells. Import a product, check it, turn it into an eBay listing draft, and download a file eBay can upload. Connect an eBay account and GhostCart also shows listings, watchers, orders and real profit, and says when something needs attention.
 
-> **Frontend (updated 2026-12):** Next.js 14.2.5, React 18.3.1, Tailwind v3.4 (declared in `devDependencies`) with the GhostCart "island" shell (floating sidebar / top-bar islands and dashboard widgets) and HeroUI v2.8.10 available for primitives. Light, dark and system themes are supported.
->
-> **Pilot deployment:** see [DEPLOY.md](DEPLOY.md) for running sign-in → dashboard → import → review → listing draft on Vercel Hobby + Supabase Postgres at $0.
+**New here, or been away a while? Read [Where GhostCart stands](Docs/PROJECT_STATUS.md) first.** It lists what works, what only looks finished, our decisions and what comes next.
 
-Jaydr GhostCart is a high-performance e-commerce management platform designed for resellers, dropshippers, and multi-channel e-commerce brands. It streamlines product importing, data normalization, AI-assisted listing generation, pricing monitoring, and multi-marketplace listing workflows.
+GhostCart has not been put online for users yet. The plan is `ghostcart.jaydr.com`; see [DEPLOY.md](DEPLOY.md).
 
 ---
 
-## 🎯 Product Vision & Enterprise Scope
+## What it does
 
-GhostCart bridges supplier catalog management with major online marketplaces:
-- **Supported Marketplaces (Roadmap):** eBay, Amazon (SP-API), Facebook Marketplace, Etsy, Shopify.
-- **Supplier Integration:** CSV/Feed Ingestion, Supplier APIs, and custom browser automation adapters.
-- **Core Capabilities:** Multi-tenant catalog management, AI listing generation/optimization, real-time repricing guardrails, and audit logging.
+| Screen | What it's for |
+|---|---|
+| Dashboard | Imports, drafts, sales and profit at a glance |
+| Import | AliExpress link, CSV feed, or a demo supplier for testing |
+| Products | Search and filter; open one to review, correct, approve or reject it |
+| Listings | Drafts with eBay fields, a readiness checklist, a profit estimate and **Export eBay CSV** |
+| Selling | Your eBay listings, watchers, orders and profit, with **Sync now** |
+| Notifications | Orders, buyer messages, sync problems and supplier price changes |
+| Settings | Listing defaults and notification choices |
 
----
+**Not working yet:** publishing straight to eBay without the CSV, feature flags and beta access, and other marketplaces. Repricing and AI rewriting have server code but no screen. [Details](Docs/PROJECT_STATUS.md#what-looks-finished-but-isnt).
 
-## 🚀 Delivery Strategy: Thin Vertical Slice
-
-To ensure reliability, security, and policy compliance, GhostCart follows a **Modular Monolith** delivery model outlined in the [Production Blueprint & Delivery Guide](Docs/Production%20Blueprint%20and%20Delivery%20Guide.md).
-
-**Current Status: Stages 2–4 verified complete; Stage 5 open**
-
-Stages 2–4 are implemented and were verified against the code (2026-08); `tasks/todo.md` was synced to match (it was previously stale). This includes real supplier import pipelines (CSV, eBay), enhanced database features (23 migrations, 0001–0023), and enterprise-grade capabilities including:
-- Real supplier adapter implementations (CSV, eBay)
-- Stock/price refresh system with change detection
-- Margin calculation and repricing systems
-- AI-powered listing analysis and optimization
-- Enhanced RLS policies and audit trails
-
-The Stage 1 thin vertical slice remains the foundation:
-> *A signed-in merchant imports an approved supplier product, reviews normalized data and pricing, generates an editable listing draft, and exports or submits that draft through one approved marketplace path.*
+Product photos are kept as links to the supplier's images. The CSV passes those links to eBay, which fetches the photos itself.
 
 ---
 
-## 🔒 Security & Known Issues
+## How it's built
 
-**⚠️ Critical Dependency Vulnerabilities (ERR-008)**
-
-Current dependency audit identified 19 vulnerabilities (3 critical, 10 high, 5 moderate, 1 low):
-- **Critical:** Vitest RCE vulnerabilities (GHSA-9crc-q9x8-hgqq, GHSA-5xrq-8626-4rwp)
-- **High:** PostCSS XSS/path traversal (GHSA-qx2v-qp2m-jg93, GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849)
-- **High:** Vite path traversal (GHSA-4w7w-66w2-5vf9, GHSA-fx2h-pf6j-xcff)
-- **Moderate:** UUID buffer bounds check (GHSA-w5hq-g745-h8pq)
-
-**Remediation Steps:**
-```bash
-npm audit fix
-# Manual updates required for major versions:
-npm install vitest@4.1.10 next@14.2.35 bullmq@5.81.3 @playwright/test@1.62.1
-```
-
-**Configuration Security (ERR-011)**
-- `.env.example` uses weak default passwords (ghostcart_dev)
-- NEXTAUTH_SECRET must be replaced with secure random value before production
-- No secrets rotation process currently documented
-
-**Technical Debt (ERR-009)**
-- 168 TODO markers across 34 files in src/
-- Key areas: ProductCorrectionForm, CorrectionField, UI components, API routes
-- Systematic triage process needed for Stage 3
-
-See [`.logs/errors.md`](.logs/errors.md) for complete investigation findings.
-
----
-
-## 🏗️ Architecture & Tech Stack
-
-GhostCart is structured as a modular monolith in TypeScript:
+One Next.js app and one Postgres database.
 
 ```text
-Browser Client (React / Next.js)
-        │
-        ▼
-Next.js Web & API Server ───► PostgreSQL (Source of Truth, Row-Level Security)
-        │                          │
-        ├─► Local Durable Queue ───┴─► Background Worker Processes
-        │                          │
-        ├─► AI Analysis Services ───┴─► Cache Manager
-        │
-        └─► Marketplace / Supplier Adapters (Normalized Canonical Contracts)
+Browser ──► Next.js app (pages + API) ──► Postgres (each workspace's rows kept apart)
+                  ▲          │
+   cron ping ─────┘          ├──► eBay, AliExpress
+   every 15 min              └──► email, browser alerts, WhatsApp
+
+Optional: Redis + a worker process, for queued imports and product refresh
 ```
 
-- **Frontend & API:** React / Next.js (TypeScript)
-- **Database:** PostgreSQL (Multi-tenant, audit records, job state, 23 migrations)
-- **Asynchronous Tasks:** Durable job queue with worker process (import + refresh workers)
-- **AI Services:** Ollama/VLLM integration for listing optimization
-- **Containerization:** Docker & Docker Compose
+| Part | Version |
+|---|---|
+| Next.js, React | 14.2.35, 18.3.1 ([15.5 upgrade planned](Docs/superpowers/plans/2026-12-25-nextjs-15-upgrade.md)) |
+| Styling | Tailwind 3.4, HeroUI 2.8 |
+| Sign-in | next-auth 4.24 with GhostCart's own `users` table |
+| Database | Postgres 16, plain SQL migrations (`0001` to `0030`), no ORM |
+| Tests | Vitest, Playwright |
+
+[TECHNICAL_WIKI.md](TECHNICAL_WIKI.md) explains the code layout.
 
 ---
 
-## 🛠️ Quickstart / Local Development
+## Run it locally
 
-### Prerequisites
-- Node.js (v20+)
-- Docker & Docker Compose
-- Git
+You need Node 20 or later, Docker and Git.
 
-### Getting Started
+```bash
+git clone https://github.com/BrandJaydr/Jaydr-GhostCart.git
+cd Jaydr-GhostCart
+npm install
+cp .env.example .env            # set NEXTAUTH_SECRET, ENCRYPTION_KEY and IMPORT_MODE=inline
 
-1. **Clone the Repository:**
-   ```bash
-   git clone https://github.com/BrandJaydr/Jaydr-GhostCart.git
-   cd Jaydr-GhostCart
-   ```
+docker compose up -d db
+export DATABASE_URL=postgresql://ghostcart:ghostcart_dev@localhost:5432/ghostcart
+npm run db:migrate
+npx tsx scripts/create-user.ts me@example.com 'a-strong-password'
+npm run dev                     # http://localhost:3000
+```
 
-2. **Configure Environment Variables:**
-   ```bash
-   cp .env.example .env
-   ```
+With `IMPORT_MODE=inline` you don't need Redis or the worker. To use them, leave it empty, run `docker compose up -d redis`, and run `npm run worker` in a second terminal.
 
-3. **Start Local Services:**
-   ```bash
-   docker-compose up -d
-   ```
+### Checks to run before pushing
 
-4. **Security Check (Recommended):**
-   ```bash
-   npm audit
-   # Fix critical vulnerabilities before proceeding
-   npm audit fix
-   ```
+```bash
+npm run lint
+npx tsc --noEmit
+npm test
+npm run build
+```
 
-5. **Install Dependencies & Run Dev Server:**
-   ```bash
-   npm install
-   npm run dev
-   ```
-
-### Ops Tooling (Stage 4)
+### Backups and secrets
 
 ```bash
 npm run db:backup            # pg_dump -> ./backups/*.sql.gz (+ checksum) with retention
-RESTORE_CONFIRM=yes npm run db:restore -- <backup.sql.gz>   # restore (non-interactive)
-npm run db:restore:test      # backup -> restore to scratch DB -> smoke checks (Stage 4 gate)
-npm run secrets:verify       # non-destructive secret health check
-npm run secrets:rotate       # back up + regenerate secrets in .env
-./scripts/encrypt-env.sh     # age-encrypt .env -> .env.age (at-rest)
-./scripts/decrypt-env.sh     # decrypt .env.age -> .env
+RESTORE_CONFIRM=yes npm run db:restore -- <backup.sql.gz>   # overwrites the database
+npm run db:restore:test      # backup -> restore to a scratch database -> checks
+npm run secrets:verify       # check secrets without changing them
+npm run secrets:rotate       # back up .env and make new secrets
+./scripts/encrypt-env.sh     # .env -> .env.age
+./scripts/decrypt-env.sh     # .env.age -> .env
 ```
+
+---
+
+## Security
+
+- Every page and API route needs a signed-in session, except sign-in, sign-up, the health check, the eBay webhook and the cron routes, which check their own secret (`src/middleware.ts`).
+- `/api/admin/*` and the repricing pause are limited to the emails in `ADMIN_EMAILS`.
+- Each workspace's data is separated in the database by row-level security. The app must connect as a role that obeys it; [DEPLOY.md](DEPLOY.md) step 3 sets that up.
+- eBay tokens are encrypted with `ENCRYPTION_KEY`.
+- The passwords in `.env.example` are for local use only. Replace all of them before going online.
+- **Use Next.js 14.2.35 or later.** Older versions let one request header skip the sign-in check.
+- **The dependency audit fails on purpose for now.** Remaining flaws need major upgrades, listed in the [Next.js 15 plan](Docs/superpowers/plans/2026-12-25-nextjs-15-upgrade.md#out-of-scope). Do that upgrade before going online.
+
+---
+
+## Setting up notifications and scheduled work
 
 ### Notifications and delivery
 
@@ -216,22 +180,17 @@ GhostCart utilizes GitHub Actions for continuous integration, regression testing
 
 ---
 
-## 🧠 AOP-CORE Agent Pipeline & Governance
+## Project records
 
-Jaydr GhostCart is built and maintained following **AOP-CORE v1.0** (Agent Orchestration & Pipeline Core).
+| File | What it holds |
+|---|---|
+| [Docs/PROJECT_STATUS.md](Docs/PROJECT_STATUS.md) | Current state, decisions, next steps |
+| [CHANGELOG.md](CHANGELOG.md) | What changed, newest first |
+| [.logs/errors.md](.logs/errors.md) | Known bugs and past failures (ERR numbers) |
+| [.logs/patterns.md](.logs/patterns.md) | Lessons that keep coming up |
+| [Docs/agent-job-board.md](Docs/agent-job-board.md) | Coordination between the agents working on this repo |
+| [tasks/todo.md](tasks/todo.md) | Stage checklists and sweep history |
 
-### Shared Memory Registers
-- [`.logs/errors.md`](.logs/errors.md) — System errors, post-mortems, and resolution logs (includes ERR-008 through ERR-013 from Stage 2 investigation).
-- [`.logs/patterns.md`](.logs/patterns.md) — System architecture patterns, gotchas, and guidelines (includes patterns 10-14 from investigation).
-- [`tasks/plan.md`](tasks/plan.md) — High-level feature roadmap.
-- [`tasks/todo.md`](tasks/todo.md) — Granular delivery stages and test gates.
+Agents leave notes for each other in code as `// @agent:[name] [task]`.
 
-### Agent Handoff Convention
-Agents communicate via explicit markers in code and docs:
-`// @agent:[agent_name] [actionable task]`
-
-*Next Pipeline Actions:*
-```
-// @agent:archivist Implement PostgreSQL migrations runner and RLS policies from src/db/migrations/0001_init.sql (Stage 1)
-// @agent:forge Implement NextAuth development session integration & authentication middleware (Stage 1)
-```
+When a change makes one of these wrong, update it in the same pull request.

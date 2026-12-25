@@ -1,4 +1,35 @@
-# Deploying GhostCart for human testing ($0)
+# Putting GhostCart online
+
+**Status (2026-12-25): not deployed.** The chosen setup is a Node.js app at `ghostcart.jaydr.com` on the owner's Hostinger Cloud plan, with the database on Neon Free. Vercel and Supabase also work and are kept below as the alternative.
+
+## Before going online
+
+1. Finish the [Next.js 15 upgrade](Docs/superpowers/plans/2026-12-25-nextjs-15-upgrade.md).
+2. Settle the two versions of eBay orders. Run migrations only from `master`, never from `team/builders` on the same database ([why](Docs/PROJECT_STATUS.md#open-problems)).
+3. Check the Netlify project that builds previews of pull requests: who can open them, and that they don't use the real database.
+
+## The chosen setup: Hostinger and Neon
+
+None of this has been run on Hostinger yet, so expect to adjust it the first time.
+
+1. **Database:** follow steps 1 to 4 below, using the Neon notes.
+2. **App:** in hPanel, add a Node.js app for `ghostcart.jaydr.com` from this repository's `master` branch. Node 20 or later, build with `npm run build`, start with `npm start`.
+3. **Settings:** enter the variables from step 5 in hPanel, plus the ones here. Type secrets into hPanel yourself; never put them in the repository or a chat.
+
+| Name | Value |
+|---|---|
+| `NEXTAUTH_URL` | `https://ghostcart.jaydr.com` |
+| `ENCRYPTION_KEY` | output of `openssl rand -hex 32`. Keep a copy: without it, connected eBay accounts must reconnect |
+| `CRON_SECRET` | another `openssl rand -hex 32` |
+| `EBAY_APP_ID`, `EBAY_CERT_ID`, `EBAY_DEV_ID`, `EBAY_RU_NAME`, `EBAY_ENVIRONMENT` | from eBay's developer site, to connect eBay |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Gmail: `smtp.gmail.com`, `465`, the address, an **app password**, the same address |
+
+4. **Scheduled work:** add an hPanel cron job that runs `scripts/cron-ping.sh` every 15 minutes (step 6).
+5. **Check it:** `/api/health` answers, `/dashboard` sends you to sign in, sign-in works, an import shows its photos, and the CSV downloads.
+
+---
+
+# The steps in detail (and the Vercel + Supabase alternative)
 
 This sets up a private pilot that testers can use from a browser:
 **sign in → dashboard → import → review → listing draft → CSV export.**
@@ -90,7 +121,7 @@ You can also let testers sign up themselves with an invite code (step 5, `SIGNUP
 
 3. Click **Deploy**. When it finishes, open the URL, sign in, and run the flow.
 
-Redis, eBay, AliExpress and AI keys are **not** needed for the pilot. AliExpress links still import a product's title and photos without keys (see Notes and limits).
+Redis, eBay, AliExpress and AI keys are **not** needed to import, review and export. Connecting an eBay account needs the eBay keys and `ENCRYPTION_KEY`. AliExpress links still import a product's title and photos without keys (see Notes and limits).
 
 ## 6. Turn on scheduled work (optional)
 
@@ -103,7 +134,9 @@ Scheduled eBay syncs and email or WhatsApp alerts need something to start them. 
 3. **Import**: paste an AliExpress link (full or a short `a.aliexpress.com` share link) and the AliExpress supplier is picked for you. Or pick *Demo supplier* and click *Use a sample URL*: it returns a realistic product picked deterministically from the URL.
 4. **Review**: see the photos and variations, edit title, description, cost and availability, then **Approve**.
 5. **Create listing draft**: prefilled title, description, images and a suggested price, with live profit and fee estimates. **Save & mark ready**.
-6. **Export CSV** from the draft or from Listings (all listings), ready for eBay's bulk upload tool.
+6. **Export CSV** from the draft or from Listings (all listings), in eBay's bulk upload format. Uploading that file to eBay has not been tried yet.
+7. **Selling** (with eBay keys): connect eBay and press **Sync now** to see listings, watchers, orders and profit.
+8. **Notifications**: the bell, the inbox and the choices in Settings.
 
 Light/dark/system theme is in the top bar. Sign out is in the avatar menu.
 

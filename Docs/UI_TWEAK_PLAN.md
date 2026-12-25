@@ -1,6 +1,6 @@
 # UI tweak plan (from the design cheat sheet)
 
-Status: proposal (2026-12-18). Source: "Vibecoded App Research" cheat sheet, sections 1–10.
+Status (2026-12-25): phases A to D are done and on `master`. Phase E is in progress; its table shows each item. Source: "Vibecoded App Research" cheat sheet, sections 1–10.
 Each item was checked against the current code. An item is listed only if I think it will
 improve GhostCart. Cheat-sheet items that don't fit are listed at the end, with the reason.
 

@@ -1,6 +1,6 @@
 # eBay account sync: plan
 
-Status: steps 1 to 3 of §7 are built (2026-12-20, branch `claude/island-ui-pages`), plus buyer-message headers for the notification center (2026-12-22, see §7 "Built alongside"). Step 5 is built (2026-12-22, branch `claude/ebay-scheduled-sync`). Steps 4 and 6 are not started.
+Status (2026-12-25): steps 1 to 3 of §7, plus buyer-message headers for the notification center, are on `master` (pull request 186). Step 5 is built and waiting in pull request 187. Steps 4 and 6 are not started.
 
 **What is and isn't verified.** Checked against eBay's real sandbox on 2026-12-20 (an OAuth user token for a test seller; three test listings created through `AddFixedPriceItem` and `AddItem`):
 
@@ -9,6 +9,8 @@ Status: steps 1 to 3 of §7 are built (2026-12-20, branch `claude/island-ui-page
 - Not yet confirmed against real eBay: the other error codes (932, 21916984, 21917053, 218050); the Sold and Unsold lists with data; watcher counts above zero (needs a second sandbox buyer account); the app's own OAuth connect and token refresh; the full Sync now click-through. Sandbox view links point at `www.ebay.com`, because that is what eBay returns.
 
 ## 1. What the app does with eBay today
+
+*Written before the sync was built, and kept to explain why it was needed. GhostCart now reads the account (§7). The "publish one draft" row below never worked end to end; see ERR-095.*
 
 GhostCart only **writes** to eBay. It never reads what a seller already has there.
 

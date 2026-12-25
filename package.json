@@ -2,7 +2,7 @@
   "name": "jaydr-ghostcart",
   "version": "0.1.0",
   "private": true,
-  "description": "Enterprise Reseller & Dropshipping Automation Platform — Stage 1 Scaffold",
+  "description": "Import supplier products, turn them into eBay listings, and track what sells",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

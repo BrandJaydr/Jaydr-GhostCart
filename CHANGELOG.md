@@ -2,7 +2,19 @@
 
 What changed, in plain terms, newest first. Created 2026-12-12 and backfilled from the merged pull-request record (dates are merge dates). Oracle maintains this file on master runs going forward: every merged change gets an entry here in the same run that verifies it landed.
 
-## 2026-12-23 — CI runs again (branch `claude/island-ui-pages`, not yet merged)
+## 2026-12-25 — Documents match the app again (pull request 187, not yet merged)
+
+- **New: [Where GhostCart stands](Docs/PROJECT_STATUS.md).** One page with what works, what only looks finished, decisions, next steps and open problems.
+- README and the technical wiki rewritten from the code. Both still described the August version.
+- The deploy guide now leads with the chosen setup (Hostinger and Neon). It has not been deployed.
+- **Corrected:** publishing straight to eBay was listed as done, but can't work yet. The CSV export is the way onto eBay (ERR-095). Feature flags and beta access don't control anything yet (ERR-096).
+- The Next.js 15 plan now says plainly that switching off Next's image service leaves product photos alone, and adds a test for it.
+- `.env.example` lists the eBay settings it was missing. Old plans and early-vision documents say what they are.
+- Error log: entries checked against the code, and closed only where the fix was found.
+
+No app code changed.
+
+## 2026-12-23 — CI runs again (merged 2026-12-25, pull request 186)
 
 - `ci.yml` had a step with nothing in it, so GitHub rejected the whole file and no checks ran.
 - Behind that: the restore test could not run (scripts not executable, and the backup checksum recorded a path that did not resolve), and two database tests inserted rows the schema rejects. All fixed.
@@ -10,7 +22,7 @@ What changed, in plain terms, newest first. Created 2026-12-12 and backfilled fr
 - Both workflows named a `main` branch that doesn't exist. They now run for `master`, so the security scan (secrets, dependency audit, CodeQL) runs on pushes and pull requests to it.
 - **Security: Next.js 14.2.5 → 14.2.35.** The old version let one request header skip the sign-in check, which was enough to reach the admin routes. Checked against a local build before and after. The dependency audit still fails: other Next.js flaws are fixed only in version 15, and several other packages need upgrades.
 
-## 2026-12-22 — Scheduled eBay syncs and "Needs attention" (branch `claude/ebay-scheduled-sync`, not yet merged)
+## 2026-12-22 — Scheduled eBay syncs and "Needs attention" (pull request 187, not yet merged)
 
 GhostCart now keeps your eBay data fresh on its own. **Sync now** still works and still does everything at once.
 
@@ -26,7 +38,7 @@ Verified honestly: type check, lint (0 warnings), unit tests (744 passing) and a
 
 **Not verified from here:** real eBay, a real host cron job, the GitHub Actions workflow, Neon itself, and the worker's timer, which needs Redis.
 
-## 2026-12-22 — Notification center (branch `claude/island-ui-pages`, not yet merged)
+## 2026-12-22 — Notification center (merged 2026-12-25, pull request 186)
 
 Important things now reach you, in GhostCart and outside it.
 
@@ -44,7 +56,7 @@ Verified honestly: type check, lint (0 warnings), the full unit suite and a prod
 
 **Not verified from here:** a real browser push subscription and delivery through Google, Mozilla or Apple (headless Chrome refuses to subscribe); a real SMTP provider; real WhatsApp delivery through Meta (the message template must also be approved in Meta Business Manager first); eBay's `GetMyMessages` against real eBay, because no fresh sandbox token was available (the response shape and the inbox link come from documentation; see `Docs/EBAY_ACCOUNT_SYNC_PLAN.md`); and the worker's one-minute tick and the supplier refresh job, which need Redis.
 
-## 2026-12-20 — eBay orders and real profit (eBay account sync step 3, branch `claude/island-ui-pages`, not yet merged)
+## 2026-12-20 — eBay orders and real profit (eBay account sync step 3, merged 2026-12-25, pull request 186)
 
 - **Sync now** now also reads your eBay orders. No reconnect needed: GhostCart already asked for the order permission.
 - New **Sales & profit** tab on the Selling page, with 7, 30 or 90 days: profit, sales, eBay fees and order count, then each order with its fees, supplier cost and profit. A small **eBay sales, last 30 days** widget on the dashboard links to it, and appears once there are orders.
@@ -63,7 +75,7 @@ Verified honestly: unit tests, and a browser run against a local stand-in for eB
 - Added recorded eBay responses as test fixtures (7 more tests; 399 passing).
 - Still unchecked against real eBay: watcher counts above zero, listings in the Sold and Unsold lists, the app's own Connect eBay flow and token refresh, and the other error codes. See `Docs/EBAY_ACCOUNT_SYNC_PLAN.md`.
 
-## 2026-12-20 — Selling on eBay: see your live listings and watchers (eBay account sync steps 1 and 2, branch `claude/island-ui-pages`, not yet merged)
+## 2026-12-20 — Selling on eBay: see your live listings and watchers (eBay account sync steps 1 and 2, merged 2026-12-25, pull request 186)
 
 GhostCart can now read what a connected eBay account is selling, not only publish to it.
 
@@ -75,7 +87,7 @@ GhostCart can now read what a connected eBay account is selling, not only publis
 
 Verified honestly: 47 new unit tests (XML parser, request and response handling, upsert and linking, route errors); type check, lint, production build and the full unit suite pass (392 passed, 26 skipped). A browser run against a local stand-in for eBay's server covered the first sync, tabs and sorting, a second sync with changed watchers and a vanished listing, a rejected login, an outage and the phone layout. The first version was only run against a stand-in server; it has since been run against eBay's real sandbox (see the next entry).
 
-## 2026-12-20 — A clear finish, and a tidier sidebar (UI plan Phase E4 and E1, branch `claude/island-ui-pages`, not yet merged)
+## 2026-12-20 — A clear finish, and a tidier sidebar (UI plan Phase E4 and E1, merged 2026-12-25, pull request 186)
 
 - After **Save & mark ready**, the draft's action box turns into a finish card: a tick, "Ready for eBay", and one main button, **Export eBay CSV**, with a line on where to upload it (Seller Hub → Reports → Uploads). "Move back to draft" is a quiet link underneath. If anything on the checklist is still missing, the card says how many items and warns that eBay may reject the file. Editing a ready draft shows "Save changes".
 - The checklist box is now titled "eBay checklist", so "Ready for eBay" only ever means the finished state.
@@ -88,7 +100,7 @@ Verified: type check and lint clean, production build OK. A new browser check co
 - New `Docs/EBAY_ACCOUNT_SYNC_PLAN.md`. GhostCart doesn't read the seller's eBay account yet: it connects, publishes and exports. The plan covers how to show active, sold and unsold listings with watchers, views, impressions, click-through, conversion and sales: which eBay API supplies each value, new tables, a "Sync now" button that works without the worker, and the screens. It also lists what's needed from the owner (eBay sandbox keys and a test seller account).
 - `Docs/UI_TWEAK_PLAN.md` Phase E now explains the idea behind each item (Hick's law, Tesler's law, Zeigarnik effect, peak-end rule, Fitts's law), what's done and the suggested order.
 
-## 2026-12-19 — eBay listing fields (Phase 1 of `Docs/EBAY_LISTING_FIELDS_PLAN.md`, branch `claude/island-ui-pages`, not yet merged)
+## 2026-12-19 — eBay listing fields (Phase 1 of `Docs/EBAY_LISTING_FIELDS_PLAN.md`, merged 2026-12-25, pull request 186)
 
 A listing draft now holds everything eBay's bulk upload needs, and the exported file uploads without editing it in a spreadsheet first.
 
@@ -102,7 +114,7 @@ A listing draft now holds everything eBay's bulk upload needs, and the exported 
 
 Verified: type check and lint clean, 345 unit tests pass (24 new: prefill, checklist, CSV shape and escaping, schemas, and the create, update and defaults routes), production build OK. A new browser check covers defaults → new draft pre-filled → edit → checklist complete → saved → CSV columns, plus phone layout. The earlier flow, palette, forgiving-input, Phase B and motion checks still pass.
 
-## 2026-12-19 — Motion with a purpose (UI plan Phase D, branch `claude/island-ui-pages`, not yet merged)
+## 2026-12-19 — Motion with a purpose (UI plan Phase D, merged 2026-12-25, pull request 186)
 
 - Pop-up notices slide in from the right (150 ms) and slide back out (120 ms) when closed or timed out, instead of blinking on and off.
 - Sign-in: a wrong email or password gives the form one short shake (250 ms) next to the error message, so it's noticed at a glance.
@@ -112,7 +124,7 @@ Verified: type check and lint clean, 345 unit tests pass (24 new: prefill, check
 
 Verified: type check and lint clean, production build OK. A new browser check covers the shake (and that it's cut short under reduced motion), toast in and out, and the review-bar update. The 20-step flow, command palette, forgiving inputs and Phase B checks still pass.
 
-## 2026-12-19 — Type and colour (UI plan Phase C, branch `claude/island-ui-pages`, not yet merged)
+## 2026-12-19 — Type and colour (UI plan Phase C, merged 2026-12-25, pull request 186)
 
 - Font: the app now ships the Geist typeface with the app itself (the `geist` package, no outside font request). Before, the CSS asked for Inter but never loaded it, so each device fell back to its own system font. Every device now looks the same. SKUs use Geist Mono.
 - Headings: page and card titles use a tighter line height, so two-line product titles read as one block.
@@ -123,7 +135,7 @@ Verified: type check and lint clean, production build OK. A new browser check co
 
 Verified: lint clean, 321 unit tests pass, production build OK, and all browser checks pass (20-step flow, command palette, forgiving inputs, Phase B). Before and after screenshots compared for dashboard, products, review, listings, listing draft and import in light, dark and phone.
 
-## 2026-12-18 — Feedback, tap targets and safer buttons (UI plan Phase B3–B7, branch `claude/island-ui-pages`, not yet merged)
+## 2026-12-18 — Feedback, tap targets and safer buttons (UI plan Phase B3–B7, merged 2026-12-25, pull request 186)
 
 - Loading placeholders: Dashboard, Products, Listings, a product's review page and a listing draft now show their layout in grey the moment you click, instead of the old page sitting there until the new one is ready. The review and draft pages use the same shapes while their data loads, so nothing jumps.
 - Saving shows where you're looking. On a listing draft the Save button reads "Saving…", then "Saved", then "All changes saved"; there's no pop-up for a plain save. On the review page, "Saved. The supplier's original values are kept." appears beside Edit for a few seconds. Approve, reject and mark-ready still use pop-ups, since they change the item's state.
@@ -133,7 +145,7 @@ Verified: lint clean, 321 unit tests pass, production build OK, and all browser 
 
 Verified: type check and lint clean, 321 unit tests pass, production build OK. A new 19-step browser check covers each item on desktop and phone (including that opening a review page doesn't flash the products grid placeholder). The 20-step flow, the command palette and the forgiving-input checks still pass.
 
-## 2026-12-18 — Forgiving inputs (UI plan Phase B1–B2, branch `claude/island-ui-pages`, not yet merged)
+## 2026-12-18 — Forgiving inputs (UI plan Phase B1–B2, merged 2026-12-25, pull request 186)
 
 Links and prices are accepted the way people actually type or paste them.
 
@@ -144,7 +156,7 @@ Links and prices are accepted the way people actually type or paste them.
 
 Verified: type check and lint clean, 321 unit tests pass (46 new for link and money parsing), production build OK. A new 18-step browser check covers the link field, the API, the cost field and the price field. The 20-step flow and command palette checks still pass.
 
-## 2026-12-18 — De-slop pass (UI plan Phase A, branch `claude/island-ui-pages`, not yet merged)
+## 2026-12-18 — De-slop pass (UI plan Phase A, merged 2026-12-25, pull request 186)
 
 Cleanup of design habits that make an app look machine-made, following Phase A of `Docs/UI_TWEAK_PLAN.md`. No behaviour changes.
 
@@ -158,7 +170,7 @@ Cleanup of design habits that make an app look machine-made, following Phase A o
 
 Verified: type check and lint clean, 275 unit tests pass, production build OK, the 20-step browser flow and command palette checks pass. Before and after screenshots were compared for sign-in, dashboard (light, dark, phone), import and review.
 
-## 2026-12-18 — AliExpress link import, command palette, Products page (branch `claude/island-ui-pages`, not yet merged)
+## 2026-12-18 — AliExpress link import, command palette, Products page (merged 2026-12-25, pull request 186)
 
 **What testers can now do:** paste an AliExpress link, including a short `a.aliexpress.com` share link, and get the product with its photos. With AliExpress API keys, they also get every variation with its price, stock and photo. They can press ⌘K / Ctrl+K anywhere to search and jump.
 
@@ -190,7 +202,7 @@ Docs
 
 Verified: type check and lint clean, 275 unit tests pass (39 new), production build OK, the 20-step browser flow passes, command palette checks pass, a live import of `https://a.aliexpress.com/_mKeMeJp` through the UI (5 photos, then re-imported into the same product), and row-level security on `product_variants` checked with the restricted app login.
 
-## 2026-12-18 — Island UI, working pilot flow, free deploy path (branch `claude/island-ui-deploy`, not yet merged)
+## 2026-12-18 — Island UI, working pilot flow, free deploy path (merged 2026-12-25, pull request 186)
 
 **What testers can now do:** sign in → dashboard → import → review → listing draft → CSV export, on a free Vercel + Supabase setup (see `DEPLOY.md`).
 

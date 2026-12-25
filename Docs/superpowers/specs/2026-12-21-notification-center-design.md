@@ -1,6 +1,6 @@
 # Notification center: design
 
-Date: 2026-12-21. Status: draft for approval.
+Date: 2026-12-21. Status: **built**, on `master` since 2026-12-25.
 First of seven pieces agreed on 2026-12-21. The others follow in this order: eBay scheduled syncs and "Needs attention" rules, eBay views and click-through, price history with competitor prices, where orders go, trending items and suggestions, supplier chat (WhatsApp and AliExpress link-out).
 
 ## 1. Why

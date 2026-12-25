@@ -14,6 +14,10 @@
 
 14.2.35 is the last 14 release. Critical flaws in its image service (GHSA-2464-fhr4-w9xw, GHSA-2xp9-vwfh-vxw4) and several high ones are fixed only in 15.5.
 
+## What this does not touch: product photos
+
+"Image service" here means one Next.js feature, `/_next/image`, that shrinks pictures for display. GhostCart has never used it. Product photos are saved as web addresses, shown with a plain `<img>` (`src/components/ui/SafeImage.tsx`), and handed to eBay as those addresses in the CSV's `PicURL` column. Switching the service off changes none of that. It closes an address that anyone can call without signing in and that has had critical flaws. If we later want resized pictures, delete one line of config.
+
 ## Already tried
 
 On 2026-12-25 the whole change was applied to a throwaway copy of the step 5 branch: types, lint, build and 744 tests passed (26 database tests skipped), and `next`, `postcss` and `sharp` left the audit's high and critical list. Not tried: a real database, signing in, or clicking through the pages. Task 4 covers those.
@@ -32,7 +36,8 @@ On 2026-12-25 the whole change was applied to a throwaway copy of the step 5 bra
 2. Sign-in with `?callbackUrl=//evil.example` still lands on `/dashboard` (Task 4).
 3. Product and listing pages load the item named in the address, not an empty screen (Task 4).
 4. Filters and paging on Products and Selling still follow the address bar (Task 4).
-5. Moving between pages shows fresh data, and feels no slower: Next 15 stops reusing visited pages in the browser (Task 4).
+5. Product photos still show on Products, review and draft pages, and still reach the eBay CSV (Task 1, Task 4).
+6. Moving between pages shows fresh data, and feels no slower: Next 15 stops reusing visited pages in the browser (Task 4).
 
 ---
 
@@ -41,13 +46,15 @@ On 2026-12-25 the whole change was applied to a throwaway copy of the step 5 bra
 **Files:**
 - Modify: `package.json`, `package-lock.json`, `.eslintrc.json`
 - Create: `next.config.mjs`
+- Test: `src/__tests__/lib/product-photos.test.tsx`
 
 This task leaves types and the build failing until Task 2. Commit them together.
 
 - [ ] **Step 1:** Set the versions and overrides from Global Constraints, then run `npm install`. Expected: exit 0 with no `ERESOLVE` error.
 - [ ] **Step 2:** Create `next.config.mjs` exporting `{ images: { unoptimized: true } }`, with a comment: the app shows no `next/image` pictures, so the image service stays off. It is reachable without signing in (`src/middleware.ts` skips `_next/image`).
 - [ ] **Step 3:** Add `"next-env.d.ts"` to `ignorePatterns` in `.eslintrc.json`. Next 15.5 writes a line into it that the lint rules reject.
-- [ ] **Step 4:** Run `npm ls next react react-dom sharp postcss`. Expected: one version of `next` and `react`, `sharp` at 0.35.5 or later, nothing marked `invalid`.
+- [ ] **Step 4:** Add a guard test, `product photos do not use the image service`: `SafeImage` renders an `<img>` whose `src` is exactly `https://ae01.alicdn.com/kf/a.jpg`, and `listingsToEbayCsv` for a draft with two photo addresses puts both, joined by `|`, in `PicURL`. Expected: passes before and after the upgrade.
+- [ ] **Step 5:** Run `npm ls next react react-dom sharp postcss`. Expected: one version of `next` and `react`, `sharp` at 0.35.5 or later, nothing marked `invalid`.
 
 ### Task 2: Promise `params` and `searchParams`
 
@@ -69,7 +76,9 @@ This task leaves types and the build failing until Task 2. Commit them together.
 
 ### Task 3: The two admin actions that never worked
 
-`PATCH` in `api/admin/beta-users/route.ts` and `api/admin/feature-flags/route.ts` reads an ID from the address, but neither file sits in an ID folder, so both actions have always failed. Next 15's build refuses this. Nothing in the app calls them.
+`PATCH` in `api/admin/beta-users/route.ts` and `api/admin/feature-flags/route.ts` reads an ID from the address, but neither file sits in an ID folder, so both actions have always failed. Next 15's build refuses this. Nothing in the app calls them yet.
+
+The owner wants both for the beta, so they are fixed, not removed. This task only makes the two actions work. Flags still won't control anything until code reads them, and there is still no admin screen; that is separate work, listed in `Docs/PROJECT_STATUS.md`.
 
 **Files:**
 - Create: `src/app/api/admin/beta-users/[id]/route.ts`, `src/app/api/admin/feature-flags/[key]/route.ts`
@@ -88,11 +97,11 @@ This task leaves types and the build failing until Task 2. Commit them together.
 ### Task 4: Prove it in a running app, then document
 
 **Files:**
-- Modify: `CHANGELOG.md`, `README.md` and `DEPLOY.md` where they name Next.js 14
+- Modify: `CHANGELOG.md`, `Docs/PROJECT_STATUS.md`, and `README.md`, `TECHNICAL_WIKI.md` and `DEPLOY.md` where they name Next.js 14
 
 - [ ] **Step 1:** Run both CI jobs locally against a fresh Postgres 16 and Redis, as `.github/workflows/ci.yml` does. Expected: all tests pass, including the database ones; restore test passes.
 - [ ] **Step 2:** Start the production build with that database. With `curl`: `/api/admin/feature-flags` and `/api/products` return 401, `/dashboard` returns 307, the same with an `x-middleware-subrequest` header, and `/_next/image?url=%2Fsw.js&w=64&q=75` returns 404.
-- [ ] **Step 3:** With the pre-installed Chromium, sign up, sign in (once with `?callbackUrl=//evil.example`), import a product, open its review page and listing draft, filter and page through Products and Selling, open the command palette, the notification bell and dialogs, and switch light/dark. Expected: every Review Focus line holds, and the browser console shows no errors. Screenshot each page before and after the upgrade and compare.
+- [ ] **Step 3:** With the pre-installed Chromium, sign up, sign in (once with `?callbackUrl=//evil.example`), import a product, open its review page and listing draft, check its photos show on both and that the exported CSV lists them, filter and page through Products and Selling, open the command palette, the notification bell and dialogs, and switch light/dark. Expected: every Review Focus line holds, and the browser console shows no errors. Screenshot each page before and after the upgrade and compare.
 - [ ] **Step 4:** Update the docs, commit, push, open the pull request and wait for its checks. Expected: tests, restore, secret scan and CodeQL pass. The dependency audit stays red for the packages below.
 
 ---

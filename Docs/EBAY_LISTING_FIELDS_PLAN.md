@@ -1,12 +1,14 @@
 # eBay listing fields: gap analysis and build plan
 
-Status: **Phase 1 built (2026-12-19)**; Phases 2–4 are still proposals. Phase 1 code:
+Status: **Phase 1 built (2026-12-19)**; Phases 2–4 are still proposals. On `master` since 2026-12-25. Phase 1 code:
 `src/lib/listings/fields.ts` (fields, prefill, checklist, eBay CSV), `src/lib/listings/row.ts`,
 migration `0024_listing_fields.sql`, `/api/settings/listing-defaults`, `/settings`, and the
 `EbayFields.tsx` widgets on the draft page. The checklist is `checkEbayReadiness` (the older
 `validateEBayListing` in the mapper still guards the worker's API submit path).
 
 ## 1. The problem
+
+*Sections 1 and 2 describe the app before Phase 1. The export now writes eBay's own columns.*
 
 A listing draft today has five editable inputs: **title, description, images, price and
 currency**. The CSV export writes seven columns:

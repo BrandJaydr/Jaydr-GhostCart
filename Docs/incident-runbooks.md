@@ -1,5 +1,7 @@
 # Incident Runbooks
 
+> The Docker and Redis steps below are for a local or worker setup. The chosen host (Hostinger with Neon) runs no Docker, Redis or worker: use hPanel's app logs, Neon's console, and `/api/health`. These runbooks have not been tried there yet.
+
 ## Overview
 This document contains incident response runbooks for common operational issues in GhostCart.
 

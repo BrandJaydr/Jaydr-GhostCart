@@ -1,5 +1,7 @@
 # Notification Center Implementation Plan
 
+> **Built**, on `master` since 2026-12-25 (pull request 186). The boxes below were never ticked; the changelog records what was done and checked.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** An in-app inbox (bell, panel, `/notifications` page) fed by GhostCart system messages, eBay and AliExpress events, with browser push, idle email digests and opt-in WhatsApp alerts, all prompted by toast buttons and controlled in Settings.

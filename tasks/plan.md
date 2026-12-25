@@ -1,5 +1,7 @@
 # Project Plan - Jaydr GhostCart
 
+> **Early vision, not the current app.** GhostCart is one Next.js app with Postgres. There are no microservices, Kafka, WordPress plugin, or marketplaces other than eBay. For the real state and next steps, read [Docs/PROJECT_STATUS.md](../Docs/PROJECT_STATUS.md).
+
 ## Project Overview
 Jaydr GhostCart is an enterprise-grade, multi-marketplace automation platform for resellers, dropshippers, and e-commerce brands. It provides unified management across eBay, Amazon, Facebook Marketplace, Etsy, Shopify, and custom suppliers.
 

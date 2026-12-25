@@ -1,5 +1,7 @@
 # eBay Scheduled Sync Implementation Plan
 
+> **Built**, in pull request 187. The boxes below were never ticked; the changelog records what was done and checked.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Keep each connected seller's eBay data fresh without anyone pressing Sync now, and flag listings that need a look.
