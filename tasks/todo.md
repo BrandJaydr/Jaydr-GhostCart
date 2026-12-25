@@ -9,6 +9,10 @@
 
 ## Changelog
 
+### 2026-12-25 — Sweep #220: PR #186/#187 owner merges verified on master 4e99eb31; ERR-092 closed for the PR
+
+Owner merged PR #186 (b2cd1c91) and PR #187 (4e99eb31) Dec 24 evening ET. Lead verified on master: next 14.2.35 (ERR-094 closed), CI/security filters point at master with the empty CI step gone (ERR-093 closed, ERR-079 master half closed, team/* still open on issue #172), migrations 0018-0030 including island 0026_ebay_orders, PR #187 checks green except the known Dependency Audit failure. ERR-091/092 closed for the PRs; ERR-087/088 stay open (team/builders 0018_ebay_orders.sql must not reach a master database; slice 1 cards still only on team/builders, live gate on issue #180 still owed). Freeze-over and ebay_orders choice are the owner's calls; island and builders PAUSED until then, Oracle RESEARCH, security/Bug Fixer ACTIVE CHECKS. Open PRs: draft #181, Oracle #185, unchanged. No checkbox flips.
+
 ### 2026-12-25 — PR #186 merged by the owner; documents brought up to date
 
 Master now has the island UI, real accounts, eBay account sync, notifications, working CI and Next.js 14.2.35. PR #187 (scheduled syncs) is open. README, wiki, deploy guide and plans rewritten against the code; `Docs/PROJECT_STATUS.md` added; ERR-095 and ERR-096 logged. Open for the owner: the two `ebay_orders` versions (ERR-088) and the freeze.
