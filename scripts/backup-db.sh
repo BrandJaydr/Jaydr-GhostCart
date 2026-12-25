@@ -48,7 +48,8 @@ CHECKSUM=$(sha256sum "$BACKUP_FILE" | awk '{print $1}')
 echo "SHA256 checksum: $CHECKSUM"
 
 # Store checksum
-echo "$CHECKSUM  $BACKUP_FILE" > "$BACKUP_FILE.sha256"
+# Record the bare file name, so the check works from inside the backup folder wherever it is.
+echo "$CHECKSUM  ${BACKUP_FILE##*/}" > "$BACKUP_FILE.sha256"
 
 # Clean up old backups (retention policy)
 find "$BACKUP_DIR" -name "ghostcart_backup_*.sql.gz" -mtime +$RETENTION_DAYS -delete

@@ -66,16 +66,18 @@ export async function isRepricingPaused(
 }
 
 /**
- * Set pause state for repricing
+ * Set pause state for repricing. `tenantId` null = global pause.
+ * Pass a tenant-scoped client (from withTenant) so RLS applies.
  */
 export async function setRepricingPause(
   tenantId: string | null,
   paused: boolean,
   reason?: string,
-  userId?: string,
+  userId?: string | null,
+  client: Pick<PoolClient, 'query'> = db,
 ): Promise<boolean> {
   try {
-    await db.query(
+    await client.query(
       'SELECT repricing.set_pause($1, $2, $3, $4) as success',
       [tenantId, paused, reason || null, userId || null],
     );
@@ -183,49 +185,69 @@ export async function getPendingSuggestions(
 }
 
 /**
- * Approve a repricing suggestion
+ * Approve a pending suggestion. Scoped to `tenantId`; returns false when the
+ * suggestion does not exist in that tenant or is not pending.
  */
-export async function approveSuggestion(suggestionId: string): Promise<boolean> {
-  try {
-    await db.query(
-      `UPDATE repricing_suggestions
-       SET status = 'approved'
-       WHERE id = $1 AND status = 'pending'`,
-      [suggestionId],
-    );
+export async function approveSuggestion(
+  tenantId: string,
+  suggestionId: string,
+  client: Pick<PoolClient, 'query'> = db,
+): Promise<boolean> {
+  return setSuggestionStatus(tenantId, suggestionId, 'approved', client);
+}
 
-    return true;
+/**
+ * Reject a pending suggestion. Scoped to `tenantId`.
+ */
+export async function rejectSuggestion(
+  tenantId: string,
+  suggestionId: string,
+  client: Pick<PoolClient, 'query'> = db,
+): Promise<boolean> {
+  return setSuggestionStatus(tenantId, suggestionId, 'rejected', client);
+}
+
+async function setSuggestionStatus(
+  tenantId: string,
+  suggestionId: string,
+  status: 'approved' | 'rejected',
+  client: Pick<PoolClient, 'query'>,
+): Promise<boolean> {
+  try {
+    const result = await client.query(
+      `UPDATE repricing_suggestions
+       SET status = $3
+       WHERE id = $1 AND tenant_id = $2 AND status = 'pending'`,
+      [suggestionId, tenantId, status],
+    );
+    return (result.rowCount ?? 0) > 0;
   } catch (err) {
-    console.error('[repricing-engine] approveSuggestion error:', err);
+    console.error(`[repricing-engine] ${status} suggestion error:`, err);
     return false;
   }
 }
 
 /**
- * Reject a repricing suggestion
+ * Apply an approved suggestion. Scoped to `tenantId`: a suggestion from
+ * another tenant is treated as not found.
  */
-export async function rejectSuggestion(suggestionId: string): Promise<boolean> {
+export async function applySuggestion(
+  tenantId: string,
+  suggestionId: string,
+  userId?: string | null,
+  client: Pick<PoolClient, 'query'> = db,
+): Promise<boolean> {
   try {
-    await db.query(
-      `UPDATE repricing_suggestions
-       SET status = 'rejected'
-       WHERE id = $1 AND status = 'pending'`,
-      [suggestionId],
+    const owned = await client.query(
+      `SELECT 1 FROM repricing_suggestions
+       WHERE id = $1 AND tenant_id = $2 AND status = 'approved'`,
+      [suggestionId, tenantId],
     );
+    if ((owned.rowCount ?? 0) === 0) {
+      return false;
+    }
 
-    return true;
-  } catch (err) {
-    console.error('[repricing-engine] rejectSuggestion error:', err);
-    return false;
-  }
-}
-
-/**
- * Apply an approved repricing suggestion
- */
-export async function applySuggestion(suggestionId: string, userId?: string): Promise<boolean> {
-  try {
-    const result = await db.query(
+    const result = await client.query(
       'SELECT repricing.apply_suggestion($1, $2) as success',
       [suggestionId, userId || null],
     );

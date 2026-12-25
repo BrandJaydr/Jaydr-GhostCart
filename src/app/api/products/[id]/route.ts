@@ -25,18 +25,35 @@ export async function GET(
   }
 
   try {
-    const result = await withTenant(tenantId, (client) => client.query(
-      `SELECT
-        p.id, p.tenant_id, p.title, p.description, p.identifiers, p.primary_image_url,
-        p.additional_image_urls, p.supplier_price_cents, p.currency, p.availability,
-        p.source_url, ps.supplier_id, p.confidence, p.imported_at, p.last_refreshed_at,
-        p.review_status, p.import_duration_ms, p.normalization_completeness, p.user_corrections
-       FROM products p
-       LEFT JOIN product_sources ps ON ps.product_id = p.id
-       WHERE p.id = $1 AND p.tenant_id = $2
-       LIMIT 1`,
-      [productId, tenantId],
-    ));
+    const { result, variants } = await withTenant(tenantId, async (client) => {
+      const result = await client.query(
+        `SELECT
+          p.id, p.tenant_id, p.title, p.description, p.identifiers, p.primary_image_url,
+          p.additional_image_urls, p.supplier_price_cents, p.currency, p.availability,
+          p.source_url, ps.supplier_id, s.adapter_id AS supplier_adapter, s.name AS supplier_name,
+          p.confidence, p.imported_at, p.last_refreshed_at,
+          p.review_status, p.import_duration_ms, p.normalization_completeness, p.user_corrections
+         FROM products p
+         LEFT JOIN LATERAL (
+           SELECT supplier_id FROM product_sources
+           WHERE product_id = p.id ORDER BY created_at DESC LIMIT 1
+         ) ps ON true
+         LEFT JOIN suppliers s ON s.id = ps.supplier_id
+         WHERE p.id = $1 AND p.tenant_id = $2
+         LIMIT 1`,
+        [productId, tenantId],
+      );
+      const variants = result.rowCount
+        ? await client.query(
+            `SELECT sku, options, price_cents, currency, stock, image_url
+             FROM product_variants
+             WHERE tenant_id = $1 AND product_id = $2
+             ORDER BY position`,
+            [tenantId, productId],
+          )
+        : { rows: [] };
+      return { result, variants: variants.rows };
+    });
 
     if (result.rowCount === 0) {
       return apiError('Product not found', null, 404);
@@ -56,6 +73,16 @@ export async function GET(
       availability: row.availability,
       sourceUrl: row.source_url,
       supplierId: row.supplier_id,
+      supplierAdapter: row.supplier_adapter ?? null,
+      supplierName: row.supplier_name ?? null,
+      variants: variants.map((v) => ({
+        sku: v.sku,
+        options: v.options ?? {},
+        priceCents: v.price_cents,
+        currency: v.currency,
+        stock: v.stock,
+        imageUrl: v.image_url,
+      })),
       confidence: row.confidence,
       reviewStatus: row.review_status,
       importDurationMs: row.import_duration_ms,

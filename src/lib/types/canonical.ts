@@ -9,6 +9,8 @@
  * @agent:atlas Consume these types in API route handlers and service layer
  */
 
+import type { ItemSpecific, ListingFields } from '@/lib/listings/fields';
+
 // ─── Product Domain ───────────────────────────────────────────────────────────
 
 /** Listing state machine transitions (Blueprint §Stage 3) */
@@ -41,6 +43,25 @@ export interface CorrectionEntry {
   corrected: unknown;
   correctedAt: string;
   correctedBy: string;
+}
+
+/**
+ * One purchasable variation of a product (e.g. Color=Black, Size=M).
+ * Prices are in minor units; null means the supplier did not report it.
+ */
+export interface CanonicalVariant {
+  /** Supplier SKU identifier (stable per variation) */
+  sku: string;
+  /** Option name → value, in the supplier's display order */
+  options: Record<string, string>;
+  /** Supplier price for this variation in minor units, if known */
+  priceCents: number | null;
+  /** Currency code (ISO 4217) */
+  currency: string;
+  /** Units available, if the supplier reports stock */
+  stock: number | null;
+  /** Variation-specific image (e.g. the colour swatch photo) */
+  imageUrl: string | null;
 }
 
 /** Canonical product model — normalized from any supplier adapter */
@@ -85,6 +106,8 @@ export interface CanonicalProduct {
   importDurationMs?: number | null;
   /** Normalization completeness score 0..1 (migration 0005 instrumentation) */
   normalizationCompleteness?: number | null;
+  /** Purchasable variations (migration 0023). Empty/absent = single-variation product. */
+  variants?: CanonicalVariant[];
 }
 
 // ─── Listing Domain ───────────────────────────────────────────────────────────
@@ -125,6 +148,10 @@ export interface ListingDraft {
   updatedAt: string;
   /** ISO 8601 timestamp of creation */
   createdAt: string;
+  /** eBay listing fields (category, condition, policies…), when loaded from the database. */
+  fields?: ListingFields;
+  /** Item specifics from attributes.itemSpecifics, cleaned up. */
+  itemSpecifics?: ItemSpecific[];
 }
 
 // ─── Job Domain ───────────────────────────────────────────────────────────────

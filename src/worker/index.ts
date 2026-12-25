@@ -16,14 +16,16 @@
 
 import { Worker, type Job } from 'bullmq';
 import { redis } from '../lib/queue/index.js';
-import { db, setTenantContextOn, withTenant } from '../lib/db/index.js';
+import { db, withTenant } from '../lib/db/index.js';
 import { getSupplierAdapter } from '../lib/adapters/factory.js';
 import { getEBayClient } from '../lib/adapters/ebay/ebay-client.js';
 import { mapListingDraftToEBayListing, validateEBayListing } from '../lib/adapters/ebay/listing-mapper.js';
-import type { CanonicalProduct } from '../lib/types/canonical.js';
 import { randomUUID } from 'node:crypto';
+import { persistImport } from '../lib/import/persist.js';
 import { notify } from '../lib/alerts/index.js';
 import { processScheduledRefreshes } from './scheduler.js';
+import { runAllDeliveries } from '../lib/notifications/deliver.js';
+import { postSupplierChangeNotice } from '../lib/notifications/sources/aliexpress.js';
 import {
   ALIEXPRESS_TOKEN_REFRESH_INTERVAL_MS,
   processAliExpressTokenRefreshes,
@@ -44,6 +46,15 @@ void processScheduledRefreshes().catch((err) => {
   console.error('[Worker] Initial scheduled refresh check failed:', (err as Error).message);
 });
 
+// Notification delivery: idle email digests, retention and the Connect-eBay nudge.
+// The same job is reachable at POST /api/notifications/deliver for hosts without a worker.
+const NOTIFICATION_INTERVAL_MS = 60_000;
+const notificationTimer = setInterval(() => {
+  void runAllDeliveries().catch((err) => {
+    console.error('[Worker] Notification delivery tick failed:', (err as Error).message);
+  });
+}, NOTIFICATION_INTERVAL_MS);
+
 // GC-303: rotate expiring AliExpress tokens on a dedicated tick. Failures are
 // alerted inside the processor (see aliexpress-token-refresh.ts); this catch is
 // only for a fatal sweep error, and never stops the interval.
@@ -61,150 +72,6 @@ const tokenRefreshTimer = setInterval(() => {
  * persistence failure is caught so the worker still returns the normalized
  * product (graceful degradation — Option C) instead of retry-looping BullMQ.
  */
-
-interface PersistContext {
-  jobId?: string | undefined;
-  tenantId: string;
-  idempotencyKey: string;
-  durationMs?: number | undefined;
-}
-
-/** Average per-field normalization confidence → 0..1 completeness score. */
-function computeCompleteness(product: CanonicalProduct): number {
-  if (!product.confidence || product.confidence.length === 0) return 0;
-  const sum = product.confidence.reduce((acc, c) => acc + (c.score ?? 0), 0);
-  return Math.round((sum / product.confidence.length) * 100) / 100;
-}
-
-/** Persist a normalized CanonicalProduct to PostgreSQL within a transaction. */
-async function persistImport(
-  product: CanonicalProduct,
-  ctx: PersistContext,
-): Promise<void> {
-  const productId = randomUUID();
-  const client = await db.connect();
-  try {
-    await client.query('BEGIN');
-    await setTenantContextOn(client, product.tenantId);
-
-    // Core product record (canonical fields → migrated columns, incl. 0002 additions).
-    // `user_corrections` is initialized empty so the correction workflow has a stable base.
-    await client.query(
-      `INSERT INTO products
-         (id, tenant_id, title, description, supplier_price_cents, currency,
-          availability, primary_image_url, identifiers, additional_image_urls,
-          confidence, imported_at, last_refreshed_at, source_url, user_corrections,
-          review_status, import_duration_ms, normalization_completeness)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11::jsonb, $12, $13, $14,
-               '{}'::jsonb, 'pending_review', $15, $16)
-       ON CONFLICT (source_url) DO UPDATE
-         SET title = EXCLUDED.title,
-             description = EXCLUDED.description,
-             supplier_price_cents = EXCLUDED.supplier_price_cents,
-             currency = EXCLUDED.currency,
-             availability = EXCLUDED.availability,
-             primary_image_url = EXCLUDED.primary_image_url,
-             identifiers = EXCLUDED.identifiers,
-             additional_image_urls = EXCLUDED.additional_image_urls,
-             confidence = EXCLUDED.confidence,
-             last_refreshed_at = now(),
-             import_duration_ms = EXCLUDED.import_duration_ms,
-             normalization_completeness = EXCLUDED.normalization_completeness,
-             review_status = 'pending_review'`,
-      [
-        productId,
-        product.tenantId,
-        product.title,
-        product.description,
-        product.supplierPriceCents,
-        product.currency,
-        product.availability,
-        product.primaryImageUrl,
-        JSON.stringify(product.identifiers),
-        product.additionalImageUrls,
-        JSON.stringify(product.confidence),
-        product.importedAt,
-        product.lastRefreshedAt,
-        product.sourceUrl,
-        ctx.durationMs ?? null,
-        computeCompleteness(product),
-      ],
-    );
-
-    // Traceability: link the persisted product to its suppliers row via
-    // product_sources (raw_source_metadata preserved). The canonical supplierId
-    // is the adapterId (text); resolve the UUID suppliers row by adapter_id.
-    // Never fail the whole import for traceability.
-    const supplierRes = await client.query(
-      `SELECT id FROM suppliers WHERE tenant_id = $1 AND adapter_id = $2 LIMIT 1`,
-      [product.tenantId, product.supplierId],
-    );
-    const supplierId = supplierRes.rows[0]?.id ?? null;
-
-    // ON CONFLICT (source_url) updates the existing row and keeps its original
-    // id; read back the true id so product_sources references the right product.
-    const productRow = await client.query(
-      `SELECT id FROM products WHERE source_url = $1 LIMIT 1`,
-      [product.sourceUrl],
-    );
-    const persistedProductId = productRow.rows[0]?.id ?? productId;
-
-    if (supplierId) {
-      await client.query(
-        `INSERT INTO product_sources
-           (product_id, tenant_id, supplier_id, source_url, raw_source_metadata, created_at)
-         VALUES ($1, $2, $3, $4, $5, now())`,
-        [
-          persistedProductId,
-          product.tenantId,
-          supplierId,
-          product.sourceUrl,
-          JSON.stringify(product.rawSourceMetadata),
-        ],
-      );
-    }
-
-    // Jobs table: upsert by idempotency_key (dedup).
-    await client.query(
-      `INSERT INTO jobs
-         (id, tenant_id, type, payload, idempotency_key, status, attempts,
-          last_error, created_at, completed_at)
-       VALUES ($1, $2, 'product.import', $3, $4, 'completed', 0, NULL, now(), now())
-       ON CONFLICT (idempotency_key) DO UPDATE
-         SET status = 'completed', completed_at = now(), last_error = NULL`,
-      [
-        randomUUID(),
-        product.tenantId,
-        JSON.stringify({
-          jobId: ctx.jobId,
-          productId,
-          url: product.sourceUrl,
-          supplierId: product.supplierId,
-        }),
-        ctx.idempotencyKey,
-      ],
-    );
-
-    // Audit event — immutable (INSERT only, per Production Blueprint §6.1).
-    await client.query(
-      `INSERT INTO audit_events
-         (tenant_id, user_id, action, entity_type, entity_id, metadata, created_at)
-       VALUES ($1, NULL, 'product.imported', 'products', $2, $3, now())`,
-      [
-        product.tenantId,
-        productId,
-        JSON.stringify({ url: product.sourceUrl, supplierId: product.supplierId }),
-      ],
-    );
-
-    await client.query('COMMIT');
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw err;
-  } finally {
-    client.release();
-  }
-}
 
 /** Record a failed import job in audit_events + jobs tables (best-effort). */
 async function recordJobFailure(
@@ -443,6 +310,22 @@ export const refreshWorker = new Worker(
     } catch (err) {
       persisted = false;
       console.error(`[Worker] Refresh persist failed for ${job.id}:`, (err as Error).message);
+    }
+
+    if (persisted) {
+      // Tell the seller about a big supplier price move or a sell-out, if they have an eBay
+      // draft of this product. The notice never fails the refresh.
+      try {
+        await postSupplierChangeNotice(tenantId, productId, {
+          title: product.title,
+          oldCents: oldPrice,
+          newCents: product.supplierPriceCents,
+          oldStock,
+          inStock: product.availability === 'in_stock',
+        });
+      } catch (err) {
+        console.error(`[Worker] Supplier change notice failed for ${job.id}:`, (err as Error).message);
+      }
     }
 
     return { productId, persisted, priceChanged, stockChanged };
@@ -696,6 +579,7 @@ process.on('SIGTERM', async () => {
   console.warn('[Worker] Shutting down...');
   clearInterval(schedulerTimer);
   clearInterval(tokenRefreshTimer);
+  clearInterval(notificationTimer);
   await Promise.allSettled([importWorker.close(), refreshWorker.close(), listingWorker.close()]);
   process.exit(0);
 });

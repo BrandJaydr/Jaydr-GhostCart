@@ -1,15 +1,16 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { GeistSans } from 'geist/font/sans';
+import { GeistMono } from 'geist/font/mono';
 import './globals.css';
 
-// @agent:scribe Update metadata when brand tokens and SEO strategy are confirmed (Stage 3+)
 import AuthProvider from './AuthProvider';
 import { Providers } from './providers';
+import { THEME_INIT_SCRIPT } from '@/components/layout/ThemeToggle';
 
-// @agent:scribe Update metadata when brand tokens and SEO strategy are confirmed (Stage 3+)
 export const metadata: Metadata = {
   title: {
     default: 'GhostCart',
-    template: '%s | GhostCart',
+    template: '%s · GhostCart',
   },
   description: 'Enterprise Reseller & Dropshipping Automation Platform',
   robots: {
@@ -17,16 +18,23 @@ export const metadata: Metadata = {
   },
 };
 
-/**
- * Root layout — wraps every page.
- *
- * TODO: @agent:forge (Stage 2) Add font import (e.g. Inter from next/font/google)
- * TODO: @agent:forge (Stage 2) Add ThemeProvider / design system tokens
- * TODO: @agent:forge (Stage 2) Add global toast/notification container
- */
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#eef1f6' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0c11' },
+  ],
+};
+
+/** Root layout — wraps every page. The inline script applies the saved theme before paint. */
 export default function RootLayout({ children }: { readonly children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // Geist is bundled with the app (no outside font request), so every device shows the same type.
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <Providers>
           <AuthProvider>{children}</AuthProvider>

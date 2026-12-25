@@ -3,6 +3,7 @@ import { apiSuccess, apiError } from '@/lib/api/response';
 import { z } from 'zod';
 import { getAIClient } from '@/lib/ai/ai-client';
 import { getCacheManager, CacheManager } from '@/lib/ai/cache-manager';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 
 /**
  * Schema for AI rewrite request
@@ -27,6 +28,11 @@ const RewriteSchema = z.object({
  * @agent:oracle Add unit tests for this endpoint
  */
 export async function POST(req: NextRequest) {
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) {
+    return apiError('Unauthorized', null, 401);
+  }
+
   let body: unknown;
   try {
     body = await req.json();
@@ -48,7 +54,7 @@ export async function POST(req: NextRequest) {
     const cacheManager = getCacheManager();
 
     // Check cache first
-    const cached = await cacheManager.get(cacheKey);
+    const cached = await cacheManager.get(cacheKey, { tenantId });
     if (cached) {
       return apiSuccess({
         ...cached,
@@ -67,15 +73,8 @@ export async function POST(req: NextRequest) {
       l2TTL: 24 * 60 * 60 * 1000, // 24 hours
       l3Permanent: true,
       tags: ['rewrite', rewriteRequest.marketplace || 'general'],
+      tenantId,
     });
-
-    // Store in database for permanent record
-    try {
-      await cacheManager.set(cacheKey, aiResponse);
-    } catch (err) {
-      console.error('[api/ai/rewrite] Database cache error:', err);
-      // Continue even if database cache fails
-    }
 
     return apiSuccess({
       ...aiResponse,
@@ -108,6 +107,11 @@ export async function POST(req: NextRequest) {
  * Get cached rewrite for a product or listing
  */
 export async function GET(req: NextRequest) {
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) {
+    return apiError('Unauthorized', null, 401);
+  }
+
   const url = new URL(req.url);
   const productId = url.searchParams.get('productId');
   const listingId = url.searchParams.get('listingId');
@@ -123,6 +127,7 @@ export async function GET(req: NextRequest) {
     // Query database for cached suggestions
     const result = await cacheManager.get(
       CacheManager.generateKey('rewrite', { productId, listingId }),
+      { tenantId },
     );
 
     if (!result) {

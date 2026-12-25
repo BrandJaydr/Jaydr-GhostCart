@@ -1,36 +1,24 @@
 import type { Metadata } from 'next';
+import { ImportForm } from './ImportForm';
+import { aliExpressApiConfigured } from '@/lib/adapters/aliexpress/adapter';
 
 export const metadata: Metadata = {
-  title: 'Import Product',
+  title: 'Import product',
 };
 
-/**
- * Import Form Screen — Stage 1 Stub
- *
- * Screen 2 of the thin vertical slice.
- * A signed-in merchant pastes a supplier product URL to begin the import workflow.
- *
- * Data flow (to be implemented):
- *   User input → POST /api/products → importQueue job → worker → normalized product
- *
- * TODO: @agent:forge Implement <ImportForm> component:
- *   - URL input field (required, validated)
- *   - Supplier selector (fixture list for Stage 1, real adapter list for Stage 2)
- *   - Submit button with loading/disabled state
- *   - Success state: redirect to /products/[id]/review
- *   - Error state: display <ErrorState> with actionable message
- *
- * TODO: @agent:atlas Wire POST /api/products API route to receive form submission
- * TODO: @agent:forge Add <EmptyState> for first-time merchant with no imports yet
- *
- * Blueprint reference: Stage 1 — "Build minimal app shell and four screens: sign-in, import form..."
- */
+/** Screen 2 of the vertical slice: paste a supplier URL to start an import. */
+export const dynamic = 'force-dynamic';
+
 export default function ImportPage() {
   return (
-    <main aria-label="Import a product">
-      <h1>Import Product</h1>
-      {/* TODO: @agent:forge Replace with <ImportForm /> */}
-      <p style={{ color: 'gray' }}>[ImportForm placeholder — Stage 1 scaffold]</p>
-    </main>
+    <div className="mx-auto max-w-3xl space-y-3">
+      <section className="px-1 pt-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Import a product</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Paste a supplier product link. GhostCart normalizes it, then you review it before it can be listed.
+        </p>
+      </section>
+      <ImportForm inline={process.env.IMPORT_MODE === 'inline'} aliexpressApi={aliExpressApiConfigured()} />
+    </div>
   );
 }

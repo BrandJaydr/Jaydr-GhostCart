@@ -15,7 +15,7 @@
  */
 
 import { createHash } from 'crypto';
-import { db } from '@/lib/db/index';
+import { db, withTenant } from '@/lib/db/index';
 
 export interface CacheEntry<T> {
   data: T;
@@ -29,6 +29,11 @@ export interface CacheOptions {
   l2TTL?: number; // Default: 24 hours
   l3Permanent?: boolean; // Default: true
   tags?: string[]; // For cache invalidation
+  /**
+   * Tenant that owns the entry. L1/L2 keys are namespaced by it, and the L3
+   * (database) layer is only used when it is set, inside that tenant's RLS scope.
+   */
+  tenantId?: string;
 }
 
 /**
@@ -83,13 +88,18 @@ class LRUCache<K, V> {
   }
 }
 
+/** Namespace in-memory/Redis keys by tenant so cached results never cross workspaces. */
+function scopedKey(key: string, tenantId?: string): string {
+  return `${tenantId ?? 'shared'}:${key}`;
+}
+
 /**
  * Multi-Level Cache Manager
  */
 export class CacheManager {
   private l1Cache: LRUCache<string, CacheEntry<unknown>>;
   private redis: unknown; // Redis client (configured separately)
-  private defaultOptions: Required<CacheOptions>;
+  private defaultOptions: Required<Omit<CacheOptions, 'tenantId'>>;
 
   constructor(redisClient?: unknown) {
     this.l1Cache = new LRUCache<string, CacheEntry<unknown>>(100);
@@ -107,9 +117,11 @@ export class CacheManager {
    */
   async get<T>(key: string, options?: CacheOptions): Promise<T | null> {
     const opts = { ...this.defaultOptions, ...options };
+    const tenantId = options?.tenantId;
+    const memKey = scopedKey(key, tenantId);
 
     // Try L1 (memory)
-    const l1Entry = this.l1Cache.get(key) as CacheEntry<T> | undefined;
+    const l1Entry = this.l1Cache.get(memKey) as CacheEntry<T> | undefined;
     if (l1Entry && Date.now() - l1Entry.timestamp < l1Entry.ttl) {
       return l1Entry.data;
     }
@@ -117,12 +129,12 @@ export class CacheManager {
     // Try L2 (Redis)
     if (this.redis && typeof this.redis === 'object' && 'get' in this.redis) {
       try {
-        const l2Data = await (this.redis as { get: (k: string) => Promise<string | null> }).get(`ghostcart:l2:${key}`);
+        const l2Data = await (this.redis as { get: (k: string) => Promise<string | null> }).get(`ghostcart:l2:${memKey}`);
         if (l2Data) {
           const parsed = JSON.parse(l2Data) as CacheEntry<T>;
           if (Date.now() - parsed.timestamp < parsed.ttl) {
             // Promote to L1
-            this.l1Cache.set(key, parsed);
+            this.l1Cache.set(memKey, parsed);
             return parsed.data;
           }
         }
@@ -131,17 +143,23 @@ export class CacheManager {
       }
     }
 
-    // Try L3 (database)
+    // Try L3 (database) — tenant-scoped only
+    if (!tenantId) {
+      return null;
+    }
     try {
-      const result = await db.query(
-        `SELECT output_data, cached_at, expires_at
-         FROM ai_insights.ai_suggestions
-         WHERE input_hash = $1
-           AND (expires_at IS NULL OR expires_at > now())
-           AND is_valid = true
-         ORDER BY cached_at DESC
-         LIMIT 1`,
-        [key],
+      const result = await withTenant(tenantId, (client) =>
+        client.query(
+          `SELECT output_data, cached_at, expires_at
+           FROM ai_insights.ai_suggestions
+           WHERE tenant_id = $2
+             AND input_hash = $1
+             AND (expires_at IS NULL OR expires_at > now())
+             AND is_valid = true
+           ORDER BY cached_at DESC
+           LIMIT 1`,
+          [key, tenantId],
+        ),
       );
 
       if ((result.rowCount ?? 0) > 0) {
@@ -155,11 +173,11 @@ export class CacheManager {
           ttl: opts.l2TTL,
           level: 'L3',
         };
-        this.l1Cache.set(key, entry as CacheEntry<unknown>);
+        this.l1Cache.set(memKey, entry as CacheEntry<unknown>);
 
         if (this.redis && typeof this.redis === 'object' && 'setex' in this.redis) {
           await (this.redis as { setex: (k: string, s: number, v: string) => Promise<unknown> }).setex(
-            `ghostcart:l2:${key}`,
+            `ghostcart:l2:${memKey}`,
             Math.floor(opts.l2TTL / 1000),
             JSON.stringify(entry),
           ).catch(() => undefined);
@@ -183,6 +201,8 @@ export class CacheManager {
     options?: CacheOptions,
   ): Promise<void> {
     const opts = { ...this.defaultOptions, ...options };
+    const tenantId = options?.tenantId;
+    const memKey = scopedKey(key, tenantId);
     const now = Date.now();
 
     // Set L1 (memory)
@@ -192,7 +212,7 @@ export class CacheManager {
       ttl: opts.l1TTL,
       level: 'L1',
     };
-    this.l1Cache.set(key, l1Entry as CacheEntry<unknown>);
+    this.l1Cache.set(memKey, l1Entry as CacheEntry<unknown>);
 
     // Set L2 (Redis)
     if (this.redis && typeof this.redis === 'object' && 'setex' in this.redis) {
@@ -204,7 +224,7 @@ export class CacheManager {
       };
       try {
         await (this.redis as { setex: (k: string, s: number, v: string) => Promise<unknown> }).setex(
-          `ghostcart:l2:${key}`,
+          `ghostcart:l2:${memKey}`,
           Math.floor(opts.l2TTL / 1000),
           JSON.stringify(l2Entry),
         );
@@ -213,31 +233,27 @@ export class CacheManager {
       }
     }
 
-    // Set L3 (database) - permanent storage
-    if (opts.l3Permanent) {
+    // Set L3 (database) - permanent storage, tenant-scoped only
+    if (opts.l3Permanent && tenantId) {
       try {
         const expiresAt = opts.tags?.includes('seasonal')
           ? new Date(now + 90 * 24 * 60 * 60 * 1000) // 90 days for seasonal
           : null;
 
-        await db.query(
-          `INSERT INTO ai_insights.ai_suggestions
-             (tenant_id, suggestion_type, input_hash, input_data, output_data, model_used, expires_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
-           ON CONFLICT (input_hash) DO UPDATE
-             SET output_data = EXCLUDED.output_data,
-                 cached_at = now(),
-                 expires_at = EXCLUDED.expires_at`,
-          [
-            '00000000-0000-0000-0000-000000000001', // @agent:forge Replace with tenantId from session
-            'cached',
-            key,
-            { key },
-            data,
-            'cache_manager',
-            expiresAt,
-          ],
-        );
+        await withTenant(tenantId, async (client) => {
+          // Retire older rows for this key, then store the fresh one.
+          await client.query(
+            `UPDATE ai_insights.ai_suggestions SET is_valid = false
+             WHERE tenant_id = $1 AND input_hash = $2 AND is_valid = true`,
+            [tenantId, key],
+          );
+          await client.query(
+            `INSERT INTO ai_insights.ai_suggestions
+               (tenant_id, suggestion_type, input_hash, input_data, output_data, model_used, expires_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [tenantId, 'cached', key, { key }, data, 'cache_manager', expiresAt],
+          );
+        });
       } catch (err) {
         console.error('[CacheManager] L3 cache set error:', err);
       }
@@ -247,26 +263,32 @@ export class CacheManager {
   /**
    * Invalidate cache by key
    */
-  async invalidate(key: string): Promise<void> {
+  async invalidate(key: string, tenantId?: string): Promise<void> {
+    const memKey = scopedKey(key, tenantId);
     // Remove from L1
-    this.l1Cache.delete(key);
+    this.l1Cache.delete(memKey);
 
     // Remove from L2
     if (this.redis && typeof this.redis === 'object' && 'del' in this.redis) {
       try {
-        await (this.redis as { del: (k: string) => Promise<unknown> }).del(`ghostcart:l2:${key}`);
+        await (this.redis as { del: (k: string) => Promise<unknown> }).del(`ghostcart:l2:${memKey}`);
       } catch (err) {
         console.error('[CacheManager] L2 cache invalidate error:', err);
       }
     }
 
     // Mark as invalid in L3
+    if (!tenantId) {
+      return;
+    }
     try {
-      await db.query(
-        `UPDATE ai_insights.ai_suggestions
-         SET is_valid = false
-         WHERE input_hash = $1`,
-        [key],
+      await withTenant(tenantId, (client) =>
+        client.query(
+          `UPDATE ai_insights.ai_suggestions
+           SET is_valid = false
+           WHERE tenant_id = $1 AND input_hash = $2`,
+          [tenantId, key],
+        ),
       );
     } catch (err) {
       console.error('[CacheManager] L3 cache invalidate error:', err);

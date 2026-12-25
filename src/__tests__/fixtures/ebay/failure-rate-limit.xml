@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GetMyeBaySellingResponse xmlns="urn:ebay:apis:eBLBaseComponents">
+  <Ack>Failure</Ack>
+  <Errors><ShortMessage>Call usage limit has been reached.</ShortMessage><ErrorCode>218050</ErrorCode><SeverityCode>Error</SeverityCode></Errors>
+</GetMyeBaySellingResponse>

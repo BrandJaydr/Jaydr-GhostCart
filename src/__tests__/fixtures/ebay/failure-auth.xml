@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GetMyeBaySellingResponse xmlns="urn:ebay:apis:eBLBaseComponents">
+  <Ack>Failure</Ack>
+  <Errors>
+    <ShortMessage>Auth token is invalid.</ShortMessage>
+    <LongMessage>Validation of the authentication token in API request failed.</LongMessage>
+    <ErrorCode>931</ErrorCode>
+    <SeverityCode>Error</SeverityCode>
+  </Errors>
+</GetMyeBaySellingResponse>

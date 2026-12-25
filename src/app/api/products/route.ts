@@ -4,6 +4,17 @@ import { ProductListQuerySchema, ProductImportSchema } from '@/lib/validation/sc
 import { withTenant } from '@/lib/db/index';
 import { checkDuplicateSourceUrl } from '@/lib/api/idempotency';
 import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
+import { InlineImportError, runInlineImport, shouldImportInline } from '@/lib/import/inline';
+import { canonicalProductUrl, productIdFromUrl } from '@/lib/adapters/aliexpress/link';
+
+/** Adapters store a canonical source URL; check duplicates against the same form. */
+function duplicateKeyUrl(url: string, supplierId: string): string {
+  if (supplierId === 'aliexpress') {
+    const id = productIdFromUrl(url);
+    if (id) return canonicalProductUrl(id);
+  }
+  return url;
+}
 
 /**
  * GET /api/products
@@ -127,7 +138,7 @@ export async function POST(req: NextRequest) {
   let isDuplicate: boolean;
   try {
     isDuplicate = await withTenant(tenantId, (client) =>
-      checkDuplicateSourceUrl(tenantId, url, client),
+      checkDuplicateSourceUrl(tenantId, duplicateKeyUrl(url, supplierId), client),
     );
   } catch (err) {
     console.error('[api/products] Duplicate check failed:', err);
@@ -135,6 +146,27 @@ export async function POST(req: NextRequest) {
   }
   if (isDuplicate) {
     return apiError('Duplicate import', { sourceUrl: url }, 409);
+  }
+
+  // Free-tier deployments have no queue worker: run the import in-request.
+  if (shouldImportInline()) {
+    try {
+      const { productId, durationMs } = await runInlineImport({
+        url,
+        supplierId,
+        tenantId,
+        idempotencyKey,
+      });
+      return apiSuccess(
+        { productId, status: 'completed', idempotencyKey, durationMs },
+        undefined,
+        201,
+      );
+    } catch (err) {
+      if (err instanceof InlineImportError) return apiError(err.message, null, err.status);
+      console.error('[api/products] Inline import failed:', (err as Error).message);
+      return apiError('Import failed while saving the product', null, 500);
+    }
   }
 
   if (!process.env.REDIS_URL) {

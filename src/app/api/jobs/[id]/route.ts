@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api/response';
-import { withTenant, DEV_TENANT_ID } from '@/lib/db';
+import { withTenant } from '@/lib/db';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 import type { JobRecord } from '@/lib/types/canonical';
 
 /**
@@ -16,6 +17,8 @@ export async function GET(
   req: NextRequest,
   { params }: { params: { id: string } },
 ) {
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) return apiError('Unauthorized', null, 401);
   const jobId = params.id;
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!uuidRegex.test(jobId)) {
@@ -24,7 +27,7 @@ export async function GET(
 
   try {
     const job = await withTenant<JobRecord | null>(
-      DEV_TENANT_ID,
+      tenantId,
       async (client) => {
         const result = await client.query(
           `SELECT id, tenant_id, type, payload, idempotency_key, status, attempts,

@@ -474,7 +474,9 @@ BUTTON INVENTORY by location:
 │ TOP NAV BAR                                                        │
 │ [☰]          — Toggle sidebar mobile/desktop collapse              │
 │ [🕵️ Logo]    — Go to Dashboard                                    │
-│ [⌕ Search]   — Open global search overlay                         │
+│ [⌕ Search]   — Open global search overlay (command palette:         │
+│                ⌘K / Ctrl+K or "/"; searches products and listings,  │
+│                jumps to pages, runs actions — CommandPalette.tsx)   │
 │ [🔔]         — Toggle notification panel                          │
 │ [👤 Avatar]  — Open user dropdown menu                             │
 │   ├─ View Profile                                                  │

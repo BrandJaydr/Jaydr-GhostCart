@@ -2,7 +2,9 @@
 
 **Enterprise Reseller & Dropshipping Automation Platform**
 
-> **Frontend compatibility notice (verified 2026-08-12):** This repository runs **Next.js 14.2.5, React 18.3.1, and HeroUI v2.8.10**. Tailwind v3 is the intended configuration (`tailwind.config.ts`), but `tailwindcss` is not currently declared in `package.json`/the root lockfile; do not assume an active Tailwind runtime until the UI recovery gate resolves that dependency. See [UI Recovery Brief](Prism%20Working/UI_RECOVERY_BRIEF.md).
+> **Frontend (updated 2026-12):** Next.js 14.2.5, React 18.3.1, Tailwind v3.4 (declared in `devDependencies`) with the GhostCart "island" shell (floating sidebar / top-bar islands and dashboard widgets) and HeroUI v2.8.10 available for primitives. Light, dark and system themes are supported.
+>
+> **Pilot deployment:** see [DEPLOY.md](DEPLOY.md) for running sign-in → dashboard → import → review → listing draft on Vercel Hobby + Supabase Postgres at $0.
 
 Jaydr GhostCart is a high-performance e-commerce management platform designed for resellers, dropshippers, and multi-channel e-commerce brands. It streamlines product importing, data normalization, AI-assisted listing generation, pricing monitoring, and multi-marketplace listing workflows.
 
@@ -23,7 +25,7 @@ To ensure reliability, security, and policy compliance, GhostCart follows a **Mo
 
 **Current Status: Stages 2–4 verified complete; Stage 5 open**
 
-Stages 2–4 are implemented and were verified against the code (2026-08); `tasks/todo.md` was synced to match (it was previously stale). This includes real supplier import pipelines (CSV, eBay), enhanced database features (14 migrations, 0001–0014), and enterprise-grade capabilities including:
+Stages 2–4 are implemented and were verified against the code (2026-08); `tasks/todo.md` was synced to match (it was previously stale). This includes real supplier import pipelines (CSV, eBay), enhanced database features (23 migrations, 0001–0023), and enterprise-grade capabilities including:
 - Real supplier adapter implementations (CSV, eBay)
 - Stock/price refresh system with change detection
 - Margin calculation and repricing systems
@@ -84,7 +86,7 @@ Next.js Web & API Server ───► PostgreSQL (Source of Truth, Row-Level Sec
 ```
 
 - **Frontend & API:** React / Next.js (TypeScript)
-- **Database:** PostgreSQL (Multi-tenant, audit records, job state, 14 migrations)
+- **Database:** PostgreSQL (Multi-tenant, audit records, job state, 23 migrations)
 - **Asynchronous Tasks:** Durable job queue with worker process (import + refresh workers)
 - **AI Services:** Ollama/VLLM integration for listing optimization
 - **Containerization:** Docker & Docker Compose
@@ -141,6 +143,42 @@ npm run secrets:rotate       # back up + regenerate secrets in .env
 ./scripts/decrypt-env.sh     # decrypt .env.age -> .env
 ```
 
+### Notifications and delivery
+
+Everything lands in the in-app inbox (the bell and `/notifications`). To also reach people when they are away,
+set the variables in `.env.example` under **Notifications**: `WEB_PUSH_*` (browser alerts; `npm run gen:vapid`
+prints a key pair; alerts only go to the real browser push services, `WEB_PUSH_EXTRA_HOSTS` adds one), `SMTP_*` + `EMAIL_FROM` (email digest) and `WHATSAPP_*` (WhatsApp alerts). A channel whose
+variables are unset is hidden in Settings and skipped by the job, never an error.
+
+What arrives in the inbox: a welcome message; new eBay orders and buyer messages (counts only, never names or message
+text); eBay sync problems such as "Reconnect eBay"; a supplier price move of 5% or more, or a sell-out, for products
+that have an eBay draft; system alerts; and, a day after sign-up, a one-time "Connect your eBay account" nudge. The
+first eBay sync reads history and posts nothing, so a new connection never floods the inbox.
+
+Things to know when setting up each outside channel:
+
+- **Browser alerts** need HTTPS (or `localhost`) and a permission the person grants in their browser. On iPhone they
+  only work once GhostCart is added to the Home Screen.
+- **Email** needs an SMTP provider. Links in emails use `NEXTAUTH_URL`.
+- **WhatsApp** needs a Meta WhatsApp Business number and an approved message template (category *Utility*) with
+  exactly three body variables, named in `WHATSAPP_TEMPLATE`:
+  `{{1}} new in GhostCart: {{2}}. Open: {{3}}`. People are only messaged after they turn it on in Settings and tick
+  the consent box. Messages may be charged to your Meta account.
+- Each person is told at most once an hour, only after 10 minutes away, and only with a headline and a link.
+
+Away-delivery (email, WhatsApp), 90-day cleanup and the one-time "Connect your eBay account" nudge run in one job:
+
+- **With the worker** (`npm run worker`): it runs automatically every minute.
+- **Without a worker** (for example Vercel free hosting): set `CRON_SECRET` and have any free cron service call the
+  route every 5 minutes, with the token in a header:
+
+  ```bash
+  curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://your-app.example.com/api/notifications/deliver
+  ```
+
+  It answers `503` when `CRON_SECRET` is unset and `401` for a wrong token. A cron service that can only send GET
+  works too. Running the worker and the cron ping together is safe: each email is claimed first, so it is sent once.
+
 ---
 
 ## 🔁 CI/CD & Automated Workflows
@@ -148,11 +186,11 @@ npm run secrets:rotate       # back up + regenerate secrets in .env
 GhostCart utilizes GitHub Actions for continuous integration, regression testing, and security scanning:
 
 1. **Continuous Integration ([`ci.yml`](.github/workflows/ci.yml))**
-   - **Triggers:** Push to `main`/`Curser-Branch`, Pull Requests.
+   - **Triggers:** Push to `master`/`Curser-Branch`, Pull Requests.
    - **Checks:** ESLint lint checks, TypeScript typechecking (`tsc`), Production build compilation, Vitest unit tests, and Database migrations + non-interactive database restore smoke checks (`db:restore:test`) against a live Postgres test service.
 
 2. **Security Scan ([`security.yml`](.github/workflows/security.yml))**
-   - **Triggers:** Push to `main`/`Curser-Branch`, Pull Requests, and weekly cron schedules (Sunday at 00:00 UTC).
+   - **Triggers:** Push to `master`/`Curser-Branch`, Pull Requests, and weekly cron schedules (Sunday at 00:00 UTC).
    - **Checks:**
      - **Secret Leak Detection:** Scans full commit history using `TruffleHog` to catch exposed API keys, db passwords, and credentials.
      - **Dependency Vulnerabilities:** Runs `npm audit` and blocks pull requests if dependencies contain `high` or `critical` severity CVEs.

@@ -46,7 +46,19 @@ async function main(): Promise<void> {
     );
   }
 
-  const client = new Client({ connectionString });
+  // Same TLS handling as src/lib/db/index.ts (kept inline: this runner only imports node: and pg).
+  const sslMode = (process.env.DATABASE_SSL ?? '').toLowerCase();
+  let url = connectionString;
+  if (sslMode === 'true' || sslMode === 'verify') {
+    const parsed = new URL(connectionString);
+    parsed.searchParams.delete('sslmode');
+    url = parsed.toString();
+  }
+  const client = new Client(
+    sslMode === 'true' || sslMode === 'verify'
+      ? { connectionString: url, ssl: { rejectUnauthorized: sslMode === 'verify' } }
+      : { connectionString: url },
+  );
   await client.connect();
 
   try {

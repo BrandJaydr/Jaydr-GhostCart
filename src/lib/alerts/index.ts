@@ -16,6 +16,7 @@
  */
 
 import { db } from '@/lib/db/index';
+import { createNotice } from '@/lib/notifications/create';
 
 export type AlertSeverity = 'info' | 'warning' | 'critical';
 export type AlertStatus = 'new' | 'acknowledged' | 'resolved';
@@ -146,6 +147,23 @@ export async function notify(
       id = result.rows[0].id;
     } catch (err) {
       console.error('[alerts] failed to persist alert:', (err as Error).message);
+    }
+
+    // Mirror into the workspace's notification inbox. alert_events stays the ops log.
+    if (event.tenantId) {
+      try {
+        await createNotice({
+          tenantId: event.tenantId,
+          type: 'system',
+          severity: event.severity === 'info' ? 'info' : 'important',
+          source: 'ghostcart',
+          title: event.message,
+          link: '/notifications',
+          groupKey: `alert:${event.alertType}`,
+        });
+      } catch (err) {
+        console.error('[alerts] failed to mirror alert to the inbox:', (err as Error).message);
+      }
     }
   }
 

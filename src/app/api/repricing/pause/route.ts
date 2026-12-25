@@ -2,20 +2,32 @@ import type { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api/response';
 import { z } from 'zod';
 import { setRepricingPause, isRepricingPaused } from '@/lib/repricing/engine';
+import { withTenant } from '@/lib/db/index';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
+import { getAuthenticatedUserId } from '@/lib/auth/session-user';
 
 /**
- * Schema for pause request
+ * Schema for pause request.
+ * scope "global" pauses repricing for every tenant (the original behaviour);
+ * scope "tenant" pauses only the caller's workspace.
  */
 const PauseSchema = z.object({
   paused: z.boolean(),
-  reason: z.string().optional(),
+  reason: z.string().max(500).optional(),
+  scope: z.enum(['global', 'tenant']).default('global'),
 });
 
 /**
  * POST /api/repricing/pause
- * Set global or tenant-specific pause state
+ * Set global or tenant-specific pause state. Restricted to ADMIN_EMAILS by
+ * middleware; the acting user and tenant come from the session.
  */
 export async function POST(req: NextRequest) {
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) {
+    return apiError('Unauthorized', null, 401);
+  }
+
   let body: unknown;
   try {
     body = await req.json();
@@ -28,19 +40,19 @@ export async function POST(req: NextRequest) {
     return apiError('Validation failed', parseResult.error.flatten().fieldErrors, 400);
   }
 
-  const { paused, reason } = parseResult.data;
-
-  // @agent:forge Replace with session tenantId and userId
-  const tenantId = null; // Global pause
-  const userId = '00000000-0000-0000-0000-000000000001';
+  const { paused, reason, scope } = parseResult.data;
+  const userId = await getAuthenticatedUserId();
+  const targetTenantId = scope === 'tenant' ? tenantId : null;
 
   try {
-    const success = await setRepricingPause(tenantId, paused, reason, userId);
+    const success = await withTenant(tenantId, (client) =>
+      setRepricingPause(targetTenantId, paused, reason, userId, client),
+    );
     if (!success) {
       return apiError('Failed to set pause state', null, 500);
     }
 
-    return apiSuccess({ paused, reason, scope: 'global' });
+    return apiSuccess({ paused, reason, scope });
   } catch (err) {
     console.error('[api/repricing/pause] error:', err);
     return apiError('Failed to set pause state', null, 500);
@@ -49,19 +61,17 @@ export async function POST(req: NextRequest) {
 
 /**
  * GET /api/repricing/pause
- * Get current pause state
+ * Whether repricing is paused for the caller's workspace (global pause included).
  */
-export async function GET(req: NextRequest) {
-  const url = new URL(req.url);
-  const tenantId = url.searchParams.get('tenantId');
-
-  // @agent:forge Replace with session tenantId
-  const effectiveTenantId = tenantId || null;
+export async function GET() {
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) {
+    return apiError('Unauthorized', null, 401);
+  }
 
   try {
-    const paused = await isRepricingPaused(effectiveTenantId || undefined);
-
-    return apiSuccess({ paused, scope: effectiveTenantId ? 'tenant' : 'global' });
+    const paused = await withTenant(tenantId, (client) => isRepricingPaused(tenantId, client));
+    return apiSuccess({ paused, scope: 'tenant' });
   } catch (err) {
     console.error('[api/repricing/pause] GET error:', err);
     return apiError('Failed to get pause state', null, 500);

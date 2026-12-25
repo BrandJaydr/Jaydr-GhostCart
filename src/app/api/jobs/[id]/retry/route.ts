@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api/response';
-import { DEV_TENANT_ID, withTenant } from '@/lib/db/index';
+import { withTenant } from '@/lib/db/index';
+import { getAuthenticatedTenantId } from '@/lib/auth/tenant';
 
 /**
  * POST /api/jobs/[id]/retry
@@ -22,9 +23,8 @@ export async function POST(
     return apiError('Invalid job ID format', null, 400);
   }
 
-  // @agent:forge Replace this with the tenantId resolved from the
-  // authenticated session once next-auth is configured.
-  const tenantId = DEV_TENANT_ID;
+  const tenantId = await getAuthenticatedTenantId();
+  if (!tenantId) return apiError('Unauthorized', null, 401);
 
   try {
     await withTenant(tenantId, async (client) => {

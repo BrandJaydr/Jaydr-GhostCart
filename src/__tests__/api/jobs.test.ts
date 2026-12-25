@@ -10,6 +10,10 @@ vi.mock('@/lib/db/index.js', () => ({
   setTenantContextOn: vi.fn(async () => undefined),
 }));
 
+vi.mock('@/lib/auth/tenant', () => ({
+  getAuthenticatedTenantId: vi.fn(async () => '00000000-0000-0000-0000-000000000001'),
+}));
+
 const { GET: getJob } = await import('@/app/api/jobs/[id]/route');
 import { NextRequest } from 'next/server';
 
@@ -17,6 +21,14 @@ const TENANT = '00000000-0000-0000-0000-000000000001';
 const JOB_UUID = '11111111-1111-1111-1111-111111111111';
 
 describe('GET /api/jobs/[id]', () => {
+  it('returns 401 without a session', async () => {
+    const auth = await import('@/lib/auth/tenant');
+    vi.mocked(auth.getAuthenticatedTenantId).mockResolvedValueOnce(null);
+    const req = new NextRequest(`http://localhost:3000/api/jobs/${JOB_UUID}`);
+    const res = await getJob(req, { params: { id: JOB_UUID } });
+    expect(res.status).toBe(401);
+  });
+
   it('returns 400 for a non-UUID id', async () => {
     const req = new NextRequest('http://localhost:3000/api/jobs/not-a-uuid');
     const res = await getJob(req, { params: { id: 'not-a-uuid' } });

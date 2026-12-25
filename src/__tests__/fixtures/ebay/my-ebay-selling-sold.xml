@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GetMyeBaySellingResponse xmlns="urn:ebay:apis:eBLBaseComponents">
+  <Ack>Success</Ack>
+  <SoldList>
+    <OrderTransactionArray>
+      <OrderTransaction>
+        <Transaction>
+          <Item>
+            <ItemID>110000000009</ItemID>
+            <Title>Phone case, clear</Title>
+            <SKU>GC-aaaa1111</SKU>
+            <ListingDetails><ViewItemURL>https://www.ebay.com/itm/110000000009</ViewItemURL></ListingDetails>
+            <SellingStatus><CurrentPrice currencyID="USD">12.99</CurrentPrice><QuantitySold>1</QuantitySold></SellingStatus>
+          </Item>
+          <QuantityPurchased>1</QuantityPurchased>
+          <TransactionPrice currencyID="USD">12.99</TransactionPrice>
+        </Transaction>
+      </OrderTransaction>
+      <OrderTransaction>
+        <Order>
+          <TransactionArray>
+            <Transaction>
+              <Item><ItemID>110000000010</ItemID><Title>Wallet</Title></Item>
+              <QuantityPurchased>1</QuantityPurchased>
+              <TransactionPrice currencyID="USD">30.00</TransactionPrice>
+            </Transaction>
+            <Transaction>
+              <Item><ItemID>110000000010</ItemID><Title>Wallet</Title></Item>
+              <QuantityPurchased>2</QuantityPurchased>
+              <TransactionPrice currencyID="USD">30.00</TransactionPrice>
+            </Transaction>
+          </TransactionArray>
+        </Order>
+      </OrderTransaction>
+    </OrderTransactionArray>
+    <PaginationResult><TotalNumberOfPages>1</TotalNumberOfPages><TotalNumberOfEntries>2</TotalNumberOfEntries></PaginationResult>
+  </SoldList>
+</GetMyeBaySellingResponse>
