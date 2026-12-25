@@ -1,3 +1,5 @@
+> **Early idea, not the current app.** For what exists today, read [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
 # Jaydr GhostCart — Frontend UI Component Tree & Design
 
 > **Architecture**: SaaS dashboard inside WordPress admin panel (Phase 1), with standalone React/Next.js app as Phase 2 target.

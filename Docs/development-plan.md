@@ -1,5 +1,7 @@
 # Development Plan — GhostCart to Functional
 
+> **Status 2026-12-25:** this plan is from October. Of its finish line, steps 1, 2 and 4 are built (the AliExpress import still needs real keys to be proven, and drafts are priced by markup, not sold prices). Step 3, sold-price comparisons, isn't started. Step 5, submitting to eBay, doesn't work yet (ERR-095); the CSV export is the working path. Current order of work: [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
 **Owner:** Lead Engineer (Lotus), under product owner Cruze.
 **Established:** 2026-10-23. **Coordination:** all work is assigned and tracked via `Docs/agent-job-board.md` — read it first.
 **Evidence base:** `Docs/connector-scan-report-2026-10-22.md` (Parts 1–3) and `.logs/errors.md` ERR-021 → ERR-037.

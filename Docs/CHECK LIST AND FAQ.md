@@ -1,3 +1,5 @@
+> **Early idea, not the current app.** For what exists today, read [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
 
 
 

@@ -1,5 +1,7 @@
 # GhostCart UI Recovery Brief
 
+> **Done.** The island shell replaced this in December. Kept as history; see [PROJECT_STATUS.md](../Docs/PROJECT_STATUS.md).
+
 **Status:** Proposed corrective direction — awaiting stakeholder approval  
 **Date:** 2026-08-12  
 **Scope:** Recover a buildable, accessible operational UI before additional dashboard screens are built.

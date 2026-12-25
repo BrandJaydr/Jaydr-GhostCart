@@ -85,6 +85,12 @@ describe('fetchOrdersPage', () => {
     expect(res.hasMore).toBe(true);
   });
 
+  it('puts a time limit on the request and reports a network failure as an eBay problem', async () => {
+    const fetchImpl = vi.fn(async () => { throw new TypeError('fetch failed'); });
+    await expect(fetchOrdersPage({ ...base, fetchImpl: fetchImpl as never })).rejects.toMatchObject({ name: 'EbayTradingError', message: "Couldn't reach eBay", retryable: true });
+    expect((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].signal).toBeInstanceOf(AbortSignal);
+  });
+
   it('treats an account with no orders as an empty page', async () => {
     const res = await fetchOrdersPage({ ...base, fetchImpl: (async () => json({ total: 0 })) as never });
     expect(res).toMatchObject({ orders: [], hasMore: false });

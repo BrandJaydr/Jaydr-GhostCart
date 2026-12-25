@@ -1,0 +1,35 @@
+name: Scheduled tick
+
+# Fallback pinger for a host with neither a worker nor cron. Off unless the repository
+# variable SCHEDULED_TICK is "on". Needs the secrets APP_URL and CRON_SECRET.
+# GitHub can start scheduled runs late, and pauses them in a public repository after
+# 60 days without activity, so prefer the host's own cron (scripts/cron-ping.sh).
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: scheduled-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    if: vars.SCHEDULED_TICK == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping GhostCart
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "APP_URL and CRON_SECRET are not set; nothing to do."
+            exit 0
+          fi
+          printf 'header = "Authorization: Bearer %s"\n' "$CRON_SECRET" |
+            curl --config - --silent --show-error --fail --max-time 55 --request POST \
+              --output /dev/null --write-out 'HTTP %{http_code}\n' "${APP_URL%/}/api/cron/tick"

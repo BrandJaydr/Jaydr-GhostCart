@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const createNotice = vi.fn();
 vi.mock('@/lib/notifications/create', () => ({ createNotice: (...a: unknown[]) => createNotice(...a) }));
 
-const { postOrderNotices, postReconnectNotice, postSyncFailureNotice, postMessageNotices, EBAY_INBOX_URL } = await import('@/lib/notifications/sources/ebay');
+const { postAttentionNotice, postOrderNotices, postReconnectNotice, postSyncFailureNotice, postMessageNotices, EBAY_INBOX_URL } = await import('@/lib/notifications/sources/ebay');
 
 const TENANT = '00000000-0000-0000-0000-000000000001';
 
@@ -119,5 +119,43 @@ describe('postMessageNotices', () => {
   it('never throws when the inbox is down', async () => {
     createNotice.mockRejectedValue(new Error('db down'));
     await expect(postMessageNotices(TENANT, { newMessages: 2, firstRun: false })).resolves.toBeUndefined();
+  });
+});
+
+describe('postAttentionNotice', () => {
+  const items = (n: number) => Array.from({ length: n }, (_, i) => ({ itemId: `${i}`, title: `Item ${i}`, n: 12 - i }));
+
+  it('posts nothing for no listings', async () => {
+    await postAttentionNotice(TENANT, 'watched', []);
+    expect(createNotice).not.toHaveBeenCalled();
+  });
+
+  it('posts one notice for watched listings, naming the most watched', async () => {
+    await postAttentionNotice(TENANT, 'watched', items(4));
+    expect(createNotice).toHaveBeenCalledTimes(1);
+    const input = createNotice.mock.calls[0][0];
+    expect(input).toMatchObject({
+      tenantId: TENANT, type: 'attention', severity: 'info', source: 'ebay', link: '/selling',
+      groupKey: 'ebay-attention-watched', count: 4,
+      title: '4 listings are watched but not selling',
+      body: 'Most watched: Item 0 (12 watchers).',
+    });
+    expect(input.groupTitle(1)).toBe('1 listing is watched but not selling');
+  });
+
+  it('posts one notice for fast sellers, naming the fastest', async () => {
+    await postAttentionNotice(TENANT, 'selling_fast', items(2));
+    const input = createNotice.mock.calls[0][0];
+    expect(input).toMatchObject({
+      groupKey: 'ebay-attention-selling-fast', count: 2,
+      title: '2 listings are selling fast, check supplier stock',
+      body: 'Fastest: Item 0 (12 sold in 24 hours).',
+    });
+    expect(input.groupTitle(1)).toBe('1 listing is selling fast, check supplier stock');
+  });
+
+  it('cuts a long listing title to 60 characters', async () => {
+    await postAttentionNotice(TENANT, 'watched', [{ itemId: '1', title: 'x'.repeat(80), n: 5 }]);
+    expect(createNotice.mock.calls[0][0].body).toBe(`Most watched: ${'x'.repeat(59)}… (5 watchers).`);
   });
 });

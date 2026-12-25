@@ -1,4 +1,35 @@
-# Deploying GhostCart for human testing ($0)
+# Putting GhostCart online
+
+**Status (2026-12-25): not deployed.** The chosen setup is a Node.js app at `ghostcart.jaydr.com` on the owner's Hostinger Cloud plan, with the database on Neon Free. Vercel and Supabase also work and are kept below as the alternative.
+
+## Before going online
+
+1. Finish the [Next.js 15 upgrade](Docs/superpowers/plans/2026-12-25-nextjs-15-upgrade.md).
+2. Settle the two versions of eBay orders. Run migrations only from `master`, never from `team/builders` on the same database ([why](Docs/PROJECT_STATUS.md#open-problems)).
+3. Check the Netlify project that builds previews of pull requests: who can open them, and that they don't use the real database.
+
+## The chosen setup: Hostinger and Neon
+
+None of this has been run on Hostinger yet, so expect to adjust it the first time.
+
+1. **Database:** follow steps 1 to 4 below, using the Neon notes.
+2. **App:** in hPanel, add a Node.js app for `ghostcart.jaydr.com` from this repository's `master` branch. Node 20 or later, build with `npm run build`, start with `npm start`.
+3. **Settings:** enter the variables from step 5 in hPanel, plus the ones here. Type secrets into hPanel yourself; never put them in the repository or a chat.
+
+| Name | Value |
+|---|---|
+| `NEXTAUTH_URL` | `https://ghostcart.jaydr.com` |
+| `ENCRYPTION_KEY` | output of `openssl rand -hex 32`. Keep a copy: without it, connected eBay accounts must reconnect |
+| `CRON_SECRET` | another `openssl rand -hex 32` |
+| `EBAY_APP_ID`, `EBAY_CERT_ID`, `EBAY_DEV_ID`, `EBAY_RU_NAME`, `EBAY_ENVIRONMENT` | from eBay's developer site, to connect eBay |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Gmail: `smtp.gmail.com`, `465`, the address, an **app password**, the same address |
+
+4. **Scheduled work:** add an hPanel cron job that runs `scripts/cron-ping.sh` every 15 minutes (step 6).
+5. **Check it:** `/api/health` answers, `/dashboard` sends you to sign in, sign-in works, an import shows its photos, and the CSV downloads.
+
+---
+
+# The steps in detail (and the Vercel + Supabase alternative)
 
 This sets up a private pilot that testers can use from a browser:
 **sign in → dashboard → import → review → listing draft → CSV export.**
@@ -6,7 +37,7 @@ This sets up a private pilot that testers can use from a browser:
 | Piece | Free service | Why |
 |---|---|---|
 | Next.js app | **Vercel Hobby** | Native Next.js hosting, HTTPS, preview URLs |
-| Postgres | **Supabase Free** (just used as Postgres) | 500 MB, pooled connections, works with the existing `pg` code and SQL migrations |
+| Postgres | **Supabase Free** or **Neon Free** (just used as Postgres) | Pooled connections, works with the existing `pg` code and SQL migrations |
 | Queue / worker | *none* | `IMPORT_MODE=inline` runs imports inside the request, so Redis and the BullMQ worker aren't needed for the pilot |
 
 > GhostCart doesn't use the Supabase SDK, Supabase Auth or Supabase's API.
@@ -24,6 +55,14 @@ Expect about 20 minutes. You need Node 20+, a GitHub account, and the repo pushe
    - **Direct / Session** (port `5432`): used from your machine for migrations.
    - **Transaction pooler** (port `6543`): used by Vercel.
 
+### Or use Neon
+
+1. Go to <https://neon.com> and create a project.
+2. From **Connect**, copy two URLs: the **direct** one (connection pooling off) for migrations, and the **pooled** one (its host contains `-pooler`) for the app.
+3. Follow the steps below with those URLs. In step 3, use Neon's SQL Editor, and the username is plain `ghostcart_web` with no project suffix.
+
+GhostCart uses no Neon-only features, so you can move to another Postgres later with `pg_dump` and `pg_restore` over the direct URL.
+
 ## 2. Run migrations from your machine
 
 ```bash
@@ -31,7 +70,7 @@ Expect about 20 minutes. You need Node 20+, a GitHub account, and the repo pushe
 npm ci
 export DATABASE_SSL=true
 export DATABASE_URL='postgresql://postgres.<project-ref>:<db-password>@aws-0-<region>.pooler.supabase.com:5432/postgres'
-npm run db:migrate          # applies 0001 … 0023
+npm run db:migrate          # applies every migration in src/db/migrations
 ```
 
 ## 3. Create a login role for the app (important for tenant isolation)
@@ -82,16 +121,22 @@ You can also let testers sign up themselves with an invite code (step 5, `SIGNUP
 
 3. Click **Deploy**. When it finishes, open the URL, sign in, and run the flow.
 
-Redis, eBay, AliExpress and AI keys are **not** needed for the pilot. AliExpress links still import a product's title and photos without keys (see Notes and limits).
+Redis, eBay, AliExpress and AI keys are **not** needed to import, review and export. Connecting an eBay account needs the eBay keys and `ENCRYPTION_KEY`. AliExpress links still import a product's title and photos without keys (see Notes and limits).
 
-## 6. What testers can do
+## 6. Turn on scheduled work (optional)
+
+Scheduled eBay syncs and email or WhatsApp alerts need something to start them. Set `CRON_SECRET` (`openssl rand -hex 32`) on the app, then follow **Scheduled work** in the [README](README.md#scheduled-work). Ping every 15 minutes; on Neon Free, not more often.
+
+## 7. What testers can do
 
 1. **Sign in** (or **Create workspace** with the invite code).
 2. **Dashboard**: stat widgets, a 14-day import chart, the pipeline, recent activity.
 3. **Import**: paste an AliExpress link (full or a short `a.aliexpress.com` share link) and the AliExpress supplier is picked for you. Or pick *Demo supplier* and click *Use a sample URL*: it returns a realistic product picked deterministically from the URL.
 4. **Review**: see the photos and variations, edit title, description, cost and availability, then **Approve**.
 5. **Create listing draft**: prefilled title, description, images and a suggested price, with live profit and fee estimates. **Save & mark ready**.
-6. **Export CSV** from the draft or from Listings (all listings), ready for eBay's bulk upload tool.
+6. **Export CSV** from the draft or from Listings (all listings), in eBay's bulk upload format. Uploading that file to eBay has not been tried yet.
+7. **Selling** (with eBay keys): connect eBay and press **Sync now** to see listings, watchers, orders and profit.
+8. **Notifications**: the bell, the inbox and the choices in Settings.
 
 Light/dark/system theme is in the top bar. Sign out is in the avatar menu.
 

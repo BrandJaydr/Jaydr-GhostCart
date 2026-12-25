@@ -18,13 +18,17 @@ vi.mock('@/lib/notifications/sources/ebay', () => ({
   postSyncFailureNotice: (...a: unknown[]) => postFailure(...a),
 }));
 
-const { syncEbayAccount } = await import('@/lib/ebay/sync-account');
+const attention = vi.fn();
+vi.mock('@/lib/ebay/attention', () => ({ runAttention: (...a: unknown[]) => attention(...a) }));
+
+const { syncEbayAccount, syncEbayActivity } = await import('@/lib/ebay/sync-account');
 const { EbaySyncError } = await import('@/lib/ebay/connection');
 
 const L = { active: 3, sold: 1, unsold: 0, ended: 0, linked: 1, partial: false, warnings: [] as string[] };
 
 beforeEach(() => {
   listings.mockReset();
+  attention.mockReset().mockResolvedValue(undefined);
   orders.mockReset();
   messages.mockReset().mockResolvedValue({ newMessages: 0, firstRun: false });
   postMessages.mockReset().mockResolvedValue(undefined);
@@ -153,5 +157,69 @@ describe('syncEbayAccount', () => {
     postMessages.mockRejectedValue(new Error('inbox exploded'));
     const s = await syncEbayAccount('t');
     expect(s.active).toBe(3);
+  });
+});
+
+const O = { orders: 4, newOrders: 1, firstRun: false, linesWithoutCost: 0, warnings: [] };
+const reconnect = new EbaySyncError('Reconnect eBay to continue.', 'needs_reconnect');
+
+describe('syncEbayActivity', () => {
+  it('reads orders and messages but never listings', async () => {
+    orders.mockResolvedValue(O);
+    const s = await syncEbayActivity('t');
+    expect(s).toEqual({ orders: { synced: 4, linesWithoutCost: 0 }, warnings: [], needsReconnect: false, ebayError: null });
+    expect(messages).toHaveBeenCalled();
+    expect(listings).not.toHaveBeenCalled();
+  });
+
+  it('posts one reconnect notice and stops when orders find the connection rejected', async () => {
+    orders.mockRejectedValue(reconnect);
+    const s = await syncEbayActivity('t');
+    expect(s).toMatchObject({ needsReconnect: true, orders: null, ebayError: null });
+    expect(postReconnect.mock.calls).toEqual([['t', 'Reconnect eBay to continue.']]);
+    expect(messages).not.toHaveBeenCalled();
+  });
+
+  it('does the same when messages find it, keeping the orders', async () => {
+    orders.mockResolvedValue(O);
+    messages.mockRejectedValue(reconnect);
+    const s = await syncEbayActivity('t');
+    expect(s).toMatchObject({ needsReconnect: true, orders: { synced: 4 } });
+    expect(postReconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports an eBay failure reading orders, but not an unexpected one, as eBay\'s', async () => {
+    orders.mockRejectedValue(new EbaySyncError('down', 'ebay_error'));
+    expect((await syncEbayActivity('t')).ebayError).toBe('down');
+    orders.mockRejectedValue(new Error('db'));
+    expect(await syncEbayActivity('t')).toMatchObject({ ebayError: null, orders: null });
+  });
+});
+
+describe('scheduled runs', () => {
+  it('can rethrow an eBay failure without posting about it', async () => {
+    const err = new EbaySyncError('down', 'ebay_error');
+    listings.mockRejectedValue(err);
+    await expect(syncEbayAccount('t', {}, { notifyFailure: false })).rejects.toBe(err);
+    expect(postFailure).not.toHaveBeenCalled();
+  });
+
+  it('checks both attention rules after a full sync, one after a light sync', async () => {
+    listings.mockResolvedValue(L);
+    orders.mockResolvedValue(O);
+    const now = new Date('2026-12-22T12:00:00Z');
+    await syncEbayAccount('t', { now: () => now });
+    await syncEbayActivity('t', { now: () => now });
+    expect(attention.mock.calls).toEqual([
+      ['t', ['watched', 'selling_fast'], now],
+      ['t', ['selling_fast'], now],
+    ]);
+  });
+
+  it('checks no rule when orders could not be read', async () => {
+    listings.mockResolvedValue(L);
+    orders.mockRejectedValue(new EbaySyncError('down', 'ebay_error'));
+    await syncEbayAccount('t');
+    expect(attention).not.toHaveBeenCalled();
   });
 });

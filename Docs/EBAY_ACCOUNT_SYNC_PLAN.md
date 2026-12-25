@@ -1,6 +1,6 @@
 # eBay account sync: plan
 
-Status: steps 1 to 3 of §7 are built (2026-12-20, branch `claude/island-ui-pages`), plus buyer-message headers for the notification center (2026-12-22, see §7 "Built alongside"). Steps 4 to 6 are not started.
+Status (2026-12-25): steps 1 to 3 of §7, plus buyer-message headers for the notification center, are on `master` (pull request 186). Step 5 is built and waiting in pull request 187. Steps 4 and 6 are not started.
 
 **What is and isn't verified.** Checked against eBay's real sandbox on 2026-12-20 (an OAuth user token for a test seller; three test listings created through `AddFixedPriceItem` and `AddItem`):
 
@@ -9,6 +9,8 @@ Status: steps 1 to 3 of §7 are built (2026-12-20, branch `claude/island-ui-page
 - Not yet confirmed against real eBay: the other error codes (932, 21916984, 21917053, 218050); the Sold and Unsold lists with data; watcher counts above zero (needs a second sandbox buyer account); the app's own OAuth connect and token refresh; the full Sync now click-through. Sandbox view links point at `www.ebay.com`, because that is what eBay returns.
 
 ## 1. What the app does with eBay today
+
+*Written before the sync was built, and kept to explain why it was needed. GhostCart now reads the account (§7). The "publish one draft" row below never worked end to end; see ERR-095.*
 
 GhostCart only **writes** to eBay. It never reads what a seller already has there.
 
@@ -94,8 +96,8 @@ Migration `0025_ebay_account_sync.sql` (all tables tenant-scoped, with RLS like 
 ## 5. How the sync runs
 
 1. **Sync now** button on the new page. It runs inline (the same pattern as inline imports), so it works on the zero-cost deploy without the worker. It syncs active listings first, since they matter most, then sold and unsold for the last 60 days.
-2. **Scheduled sync** in the worker when Redis is available:
-   - active listings every 30–60 minutes,
+2. **Scheduled sync** in the worker or from a cron ping (steps below as built, except traffic):
+   - active listings every hour,
    - orders every 15 minutes,
    - traffic once a day,
    - all driven by `polling_state.next_poll_at`.
@@ -128,7 +130,7 @@ Migration `0025_ebay_account_sync.sql` (all tables tenant-scoped, with RLS like 
    - **Built alongside (notification center):** Sync now also reads buyer-message *headers* with Trading API `GetMyMessages` (`DetailLevel ReturnHeaders`, inbox folder 0) so the inbox can say "New eBay buyer message". Only the message id, item id, time and read flag are read or stored: the parser discards the sender and subject, and eBay's own notices (sender "eBay") are skipped. Ids go into `ebay_messages_seen` so each message is announced once; the first run (7-day look-back) records the existing inbox and announces nothing; later runs start an hour before the last poll. A failure reading messages is a warning and never undoes listings or orders.
    - **Not checked against real eBay.** The XML request and response in `src/__tests__/fixtures/ebay/get-my-messages.xml` are **hand-written from eBay's `GetMyMessages` documentation, not recorded**, because no fresh sandbox user token was available to call it. Confirm on the first real call: the `Messages/Message` element names, that `Read` and `ReceiveDate` are present on headers, that `StartTime` filters as assumed, how many headers one call returns (the request has no pagination, so a very busy inbox could be cut short), and that eBay's own notices really arrive with sender `eBay`. The notice links to `https://mesg.ebay.com/mesgweb/ViewMessages/0` (`EBAY_INBOX_URL` in `sources/ebay.ts`), which has not been confirmed against the live site either, and which is the production host even for a sandbox account.
 4. Add `sell.analytics.readonly` to the connect flow, a reconnect banner, the traffic sync and the traffic columns.
-5. The worker schedule and the "Needs attention" rules.
+5. **Built.** Scheduled syncs (orders and messages every 15 minutes, listings hourly) and the "Needs attention" rules, run by the worker or by any pinger calling `POST /api/cron/tick`. Design: `Docs/superpowers/specs/2026-12-22-ebay-scheduled-sync-design.md`.
 6. Later: notifications instead of polling, and price or Best Offer actions straight from the table (needs the write scopes we already have).
 
 ## 8. What's needed from you
